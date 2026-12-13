@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#050a18">
+  <meta name="description" content="17 yaşında profesyonel kariyerini; Altın Çocuk, Alt Lig Savaşçısı veya Kırık Kaptan hikâyesiyle birlikte kur, maçları yönet ve üst lige yüksel.">
+  <title>Sokağın Yükselen Yıldızı</title>
+  <link rel="icon" type="image/jpeg" href="assets/game-logo.jpg">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <noscript><div class="noscript-warning">Bu oyunu çalıştırmak için tarayıcında JavaScript'i etkinleştirmen gerekiyor.</div></noscript>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <button class="brand" type="button" id="game-brand-button" data-profile="open" aria-label="Sokağın Yükselen Yıldızı oyunu ve kariyer özeti">
+        <img class="brand-mark" src="./assets/game-logo.jpg" data-logo-fallback="./assets/game-logo.png" alt="Sokağın Yükselen Yıldızı logosu">
+        <span><strong>SOKAĞIN</strong><small>YÜKSELEN YILDIZI</small></span>
+      </button>
+      <button class="wardrobe-shortcut" data-page="wardrobe">
+        <span class="wardrobe-avatar">♟</span>
+        <span><strong>Gardırop</strong><small>Tarzını belirle</small></span>
+        <span class="arrow">↗</span>
+      </button>
+      <div class="nav-label">KARİYERİN</div>
+      <nav class="navigation" aria-label="Ana menü">
+        <button class="nav-item active" data-page="dashboard" title="Genel Bakış" aria-label="Genel Bakış"><span>◫</span> Genel Bakış</button>
+        <button class="nav-item" data-page="week" title="Haftalık Plan" aria-label="Haftalık Plan"><span>▦</span> Haftalık Plan</button>
+        <button class="nav-item" data-page="match" title="Maç Merkezi" aria-label="Maç Merkezi"><span>⚽</span> Maç Merkezi</button>
+        <button class="nav-item" data-page="league" title="Lig & Scout" aria-label="Lig ve Scout"><span>♜</span> Lig & Scout</button>
+        <button class="nav-item" data-page="shop" title="Market" aria-label="Market"><span>⌑</span> Market</button>
+        <button class="nav-item" data-page="wardrobe" title="Gardırop" aria-label="Gardırop"><span>♧</span> Gardırop</button>
+        <button class="nav-item" data-page="life" title="Yaşam & Garaj" aria-label="Yaşam & Garaj"><span>⌂</span> Yaşam & Garaj</button>
+        <button class="nav-item" data-page="media" title="Tribün Sesi" aria-label="Tribün Sesi"><span>◎</span> Tribün Sesi</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="save-status"><span class="status-dot"></span> Kayıt otomatik</div>
+        <div class="career-controls">
+          <button class="career-control" id="save-game" title="Kariyeri kaydet" aria-label="Kariyeri kaydet"><span class="control-icon">▣</span><span class="control-label">Kariyeri kaydet</span></button>
+          <button class="career-control" id="manage-careers" title="Kariyer kayıtlarını yönet" aria-label="Kariyer kayıtlarını yönet"><span class="control-icon">☷</span><span class="control-label">Kariyerler</span></button>
+          <button class="career-control delete" id="reset-game" title="Kariyeri sil" aria-label="Kariyeri sil"><span class="control-icon">×</span><span class="control-label">Kariyeri sil</span></button>
+        </div>
+        <div class="sidebar-version"><span id="sidebar-season-label">SEZON 01</span> <span aria-hidden="true">•</span> KARİYER YOLCULUĞU</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="reference-header-actions">
+          <button class="header-menu-button" type="button" id="toggle-sidebar" aria-label="Menüyü aç">☰</button>
+          <div class="header-title">Sokağın Yükselen Yıldızı</div>
+          <div class="top-cash header-balance" id="header-balance" role="status" aria-label="Bakiye" hidden><span aria-hidden="true">₺</span><strong id="header-money">0</strong></div>
+          <button class="header-market-button" type="button" data-page="shop" aria-label="Market ve özel eşya"><span>⌑</span><small>Market</small></button>
+          <button class="avatar-button game-logo-button" type="button" data-profile="open" aria-label="Oyunun ve kariyerin özeti"><img src="./assets/game-logo.jpg" data-logo-fallback="./assets/game-logo.png" alt="Sokağın Yükselen Yıldızı logosu"></button>
+          <div class="mobile-career-actions" aria-label="Kariyer kayıt işlemleri">
+            <button id="mobile-save-game" type="button" title="Kariyeri kaydet" aria-label="Kariyeri kaydet">▣</button>
+            <button id="mobile-manage-careers" type="button" title="Kariyerleri yönet" aria-label="Kariyerleri yönet">☷</button>
+            <button id="mobile-reset-game" type="button" title="Kariyeri sil" aria-label="Kariyeri sil">×</button>
+          </div>
+        </div>
+      </header>
+      <div id="page-announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></div>
+      <div id="app"></div>
+      <footer class="footer"><small>Resmî futbol kulüpleri, ligler veya markalarla bağlantılı değildir.</small></footer>
+    </main>
+  </div>
+
+  <dialog id="start-dialog" class="modal">
+    <form id="start-form" method="dialog">
+      <div class="start-dialog-topline">
+        <button class="button button-quiet start-back" id="back-to-welcome" type="button">← Geri</button>
+        <div class="slot-status">Kayıt <strong id="active-slot-label">1 / 10</strong><button class="text-link" id="manage-careers-start" type="button">Değiştir</button></div>
+      </div>
+      <div class="modal-kicker">YENİ KARİYER</div>
+      <h1>Hikâyen burada başlıyor.</h1>
+      <p>Oyuncunu ve başlayacağı takımı seç.</p>
+      <label class="start-player-name">Oyuncu adı<input name="name" maxlength="24" placeholder="Adını yaz (boş bırakırsan Deneme)"></label>
+      <fieldset class="start-choice">
+        <legend>Başlangıç hikâyesi · 17 yaş</legend>
+        <label><input type="radio" name="start" value="wonderkid" checked><span><b>Altın Çocuk</b><small>Yüksek potansiyel</small></span></label>
+        <label><input type="radio" name="start" value="lower-league-warrior"><span><b>Alt Lig Savaşçısı</b><small>TFF 2. Lig</small></span></label>
+        <label><input type="radio" name="start" value="broken-captain"><span><b>Kırık Kaptan</b><small>Sakatlıktan dönüş</small></span></label>
+      </fieldset>
+      <div class="start-story-detail" id="start-story-detail" aria-live="polite"></div>
+      <div class="start-team-settings">
+        <label>Kulüp ülkesi<select name="clubCountry" id="club-country-select"><option>Türkiye</option><option>İngiltere</option><option>İspanya</option><option>İtalya</option><option>Almanya</option><option>Fransa</option><option>Hollanda</option><option>Portekiz</option></select></label>
+        <label>Kulüp seviyesi<select name="leagueLevel" id="league-level-select"><option value="4">Süper Lig / Üst Lig</option><option value="3">1. Lig / İkinci Kademe</option><option value="2">TFF 2. Lig / Üçüncü Kademe</option></select></label>
+        <label id="club-group-field" hidden>TFF 2. Lig grubu<select name="clubGroup" id="club-group-select"></select></label>
+        <label>Başlangıç kulübü<select name="club" id="club-select"></select></label>
+      </div>
+      <details class="start-advanced">
+        <summary>Oyuncu ayarları <span>Mevki ve forma numarası</span></summary>
+        <div class="form-row">
+          <label>Mevki<select name="position" id="position-select"></select></label>
+          <label>Forma numarası<input name="shirtNumber" type="number" min="1" max="99" value="17" required></label>
+        </div>
+      </details>
+      <div class="surface-preview" id="wonderkid-preview" aria-live="polite"></div>
+      <button class="button button-primary full-button" type="submit">Kariyeri oluştur <span>→</span></button>
+    </form>
+  </dialog>
+
+  <dialog id="career-dialog" class="modal career-modal" aria-labelledby="career-dialog-title" data-backdrop-close>
+    <div class="career-dialog-heading">
+      <div><div class="modal-kicker">KARİYER KAYITLARI</div><h2 id="career-dialog-title">Kariyer seç</h2></div>
+      <button class="button button-quiet" id="close-careers" type="button" data-dialog-close>Kapat</button>
+    </div>
+    <p>En fazla 10 ayrı kariyeri kaydedebilir, istediğin zaman aralarında geçiş yapabilirsin.</p>
+    <div id="career-slots-list" class="career-slots"></div>
+  </dialog>
+
+  <dialog id="welcome-dialog" class="modal welcome-modal" aria-labelledby="welcome-title">
+    <div class="welcome-scene" aria-hidden="true">
+      <span class="welcome-cityline"></span>
+      <span class="welcome-player welcome-player-left"></span>
+      <span class="welcome-player welcome-player-right"></span>
+    </div>
+    <div class="welcome-content">
+      <div class="welcome-logo"><img src="./assets/game-logo.jpg" data-logo-fallback="./assets/game-logo.png" alt="Sokağın Yükselen Yıldızı logosu"></div>
+      <h1 id="welcome-title" class="visually-hidden">Sokağın Yükselen Yıldızı</h1>
+      <nav class="welcome-actions" aria-label="Başlangıç seçenekleri">
+        <button class="button welcome-action" id="new-career" type="button">Yeni Kariyer</button>
+        <button class="button welcome-action" id="continue-career" type="button" disabled>Devam Et</button>
+        <button class="button welcome-action" id="open-settings" type="button">Ayarlar</button>
+      </nav>
+    </div>
+  </dialog>
+
+  <dialog id="settings-dialog" class="modal settings-modal" aria-labelledby="settings-title" data-backdrop-close>
+    <div class="career-dialog-heading">
+      <div><div class="modal-kicker">TERCİHLER</div><h2 id="settings-title">Ayarlar</h2></div>
+      <button class="button button-quiet" id="close-settings" type="button" data-dialog-close>Kapat</button>
+    </div>
+    <label class="settings-option" for="reduce-motion-toggle">
+      <span><strong>Animasyonları azalt</strong><small>Geçişleri ve hareket efektlerini en aza indir.</small></span>
+      <input id="reduce-motion-toggle" type="checkbox">
+    </label>
+    <label class="settings-option" for="match-sound-toggle">
+      <span><strong>Maç sesleri</strong><small>Gol, düdük ve kritik an seslerini aç veya kapat.</small></span>
+      <input id="match-sound-toggle" type="checkbox" checked>
+    </label>
+    <div class="usability-note-capture">
+      <label for="usability-notes"><strong>5 kişilik oyun testi notları</strong><small>Her oyuncunun sıkıldığı noktayı ve anlamadığı düğmeyi kısa yaz.</small></label>
+      <textarea id="usability-notes" rows="5" placeholder="1. oyuncu: ...&#10;2. oyuncu: ...&#10;3. oyuncu: ...&#10;4. oyuncu: ...&#10;5. oyuncu: ..."></textarea>
+    </div>
+    <button class="settings-feedback-link" id="export-save-backup" type="button">
+      <span><strong>Kariyer yedeğini indir</strong><small>10 kayıt yuvasını JSON dosyası olarak dışa aktar.</small></span>
+      <b aria-hidden="true">↓</b>
+    </button>
+    <button class="settings-feedback-link" id="import-save-backup" type="button">
+      <span><strong>Kariyer yedeğini içe aktar</strong><small>JSON yedeği mevcut kayıt yuvalarının yerini alır.</small></span>
+      <b aria-hidden="true">↑</b>
+    </button>
+    <input class="visually-hidden" id="import-save-backup-file" type="file" accept=".json,application/json" aria-label="İçe aktarılacak kariyer yedeği">
+    <button class="settings-feedback-link" id="request-persistent-storage" type="button">
+      <span><strong>Kayıt alanını koru</strong><small>Tarayıcıdan bu oyun için kalıcı depolama iste.</small></span>
+      <b aria-hidden="true">◇</b>
+    </button>
+    <p class="save-backup-status" id="save-backup-status" role="status" aria-live="polite"></p>
+    <button class="settings-feedback-link" id="open-feedback" type="button">
+      <span><strong>Geri bildirim veya hata bildir</strong><small>Önerini veya karşılaştığın hatayı bildir.</small></span>
+      <b aria-hidden="true">›</b>
+    </button>
+  </dialog>
+
+  <dialog id="feedback-dialog" class="modal feedback-modal" aria-labelledby="feedback-title" data-backdrop-close>
+    <div class="career-dialog-heading">
+      <div><div class="modal-kicker">GERİ BİLDİRİM</div><h2 id="feedback-title">Geri bildirim veya hata bildir</h2></div>
+      <button class="button button-quiet" id="close-feedback" type="button" data-dialog-close>Kapat</button>
+    </div>
+    <div class="feedback-section">
+      <p class="subtle privacy-notice">Bu formdaki ad/takma ad ve mesaj, yayımlanmış oyunda Netlify Forms üzerinden geri bildirim amacıyla gönderilir. İsteğe bağlı alanları boş bırakabilir; parola, finansal bilgi veya başka hassas kişisel veri paylaşmamalısın.</p>
+      <form name="feedback" method="POST" data-netlify="true" netlify-honeypot="bot-field" class="feedback-form">
+        <input type="hidden" name="form-name" value="feedback">
+        <p class="visually-hidden"><label>Bot alanı <input name="bot-field"></label></p>
+        <label>Ad veya takma ad<input name="name" maxlength="40" placeholder="İsteğe bağlı"></label>
+        <label>Bildirim türü<select name="type"><option>Hata bildirimi</option><option>Geri bildirim</option><option>Öneri</option></select></label>
+        <label>Mesaj<textarea name="message" minlength="10" maxlength="1000" required placeholder="Sorunu veya önerini kısaca anlat"></textarea></label>
+        <button class="button button-primary" type="submit">Gönder</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="modal confirm-modal" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <div class="career-dialog-heading">
+      <div><div class="modal-kicker">KARİYER YÖNETİMİ</div><h2 id="confirm-title">İşlemi onayla</h2></div>
+    </div>
+    <p id="confirm-message"></p>
+    <div class="confirm-actions">
+      <button class="button button-secondary" id="confirm-cancel" type="button">Vazgeç</button>
+      <button class="button button-danger" id="confirm-accept" type="button">Onayla</button>
+    </div>
+  </dialog>
+
+  <dialog id="runtime-error-dialog" class="modal runtime-error-modal" aria-labelledby="runtime-error-title" aria-describedby="runtime-error-message">
+    <div class="career-dialog-heading">
+      <div><div class="modal-kicker">OYUN HATASI</div><h2 id="runtime-error-title">Bir sorun oluştu</h2></div>
+    </div>
+    <p id="runtime-error-message" role="alert">Var olan kayıt dosyan korunur; kaydedilmemiş son değişiklikler kaybolabilir. Sayfayı yenileyebilir veya hata özetini geri bildirim formunda inceleyebilirsin.</p>
+    <div class="confirm-actions">
+      <button class="button button-secondary" id="runtime-error-dismiss" type="button">Kapat</button>
+      <button class="button button-quiet" id="runtime-error-feedback" type="button">Hata bildir</button>
+      <button class="button button-primary" id="runtime-error-reload" type="button">Sayfayı yenile</button>
+    </div>
+  </dialog>
+
+  <dialog id="profile-dialog" class="modal profile-modal" aria-labelledby="profile-title" data-backdrop-close>
+    <button class="profile-close" id="close-profile" type="button" aria-label="Kapat" data-dialog-close>×</button>
+    <div class="profile-brand"><img src="./assets/game-logo.jpg" data-logo-fallback="./assets/game-logo.png" alt="Sokağın Yükselen Yıldızı logosu"></div>
+    <div class="modal-kicker">OYUN KARİYERİ</div>
+    <h2 id="profile-title">Sokağın Yükselen Yıldızı</h2>
+    <div class="profile-description">
+      <h3>Oyunun temel amacı</h3>
+      <p>17 yaşında profesyonel kariyerine üç farklı hikâyeyle başlayabilirsin. Altın Çocuk 63–69 başlangıç reytingi ve 84–90 potansiyelle yüksek beklenti ve basın baskısı taşır. Alt Lig Savaşçısı 61–65 başlangıç reytingi ve 70 potansiyel tavanıyla daha düşük maaş ve daha fazla forma fırsatı sunar. Kırık Kaptan 64 reytingle başlar; sakatlık tekrarı riski vardır ama 88–92 gizli potansiyel ve yüksek liderlik özellikleriyle geri dönüş hikâyesi kurabilir. Kulüp, ülke, mevki ve forma numarasını seç.</p>
+
+      <h3>Haftalık plan ve gelişim</h3>
+      <p>Her hafta antrenman, toparlanma veya sosyal yaşam arasında seçim yap. Seçimlerin yetenek, enerji, yorgunluk, moral ve maç formunu etkiler. Üst üste yoğun antrenman sakatlık riskini artırabilir. Sakatlanırsan dinlenebilir, fizyoterapi alabilir veya riskini göze alıp erken dönebilirsin.</p>
+
+      <h3>Maçlar</h3>
+      <p>Maç öncesinde hücum, dengeli, kontrollü oyun veya defansif taktik seç. Maç sırasında kritik pozisyonlarda verdiğin kararlar skoru, gol ve asistlerini, maç reytingini etkiler. Hava, enerji, yorgunluk, mevki ve performans da maç hesabına katılır. Maç sonunda raporunu, puan durumunu ve varsa basın sorularını incele.</p>
+
+      <h3>Lig ve kariyer ilerleyişi</h3>
+      <p>Fikstürü takip et, ligde mücadele et ve sezon sonunda sıralamana göre yükselme ya da düşme ihtimalini gör. Hoca güveni, scout ilgisi, transfer ve kiralık teklifler, milli takım daveti ve kaptanlık gibi fırsatlar kariyerin ilerledikçe açılabilir. Yaşın her 52 oyun haftasında bir artar; lig sezonlarının hafta sayısı farklı olabilir. Futbolculuk kariyerin en geç 40 yaşında sona erer.</p>
+
+      <h3>Saha dışı yaşam</h3>
+      <ul>
+        <li><strong>Menajer ve sözleşme:</strong> Maaş, gol primi ve sözleşme maddeleri için görüş.</li>
+        <li><strong>Market ve gardırop:</strong> Krampon, aksesuar ve özel ürünler al; bazı ekipmanlar maç özelliklerini etkiler.</li>
+        <li><strong>Yaşam ve garaj:</strong> Ev, araç ve eğlence eşyalarını yönet; yatırımlarını, sponsorluk payını, net servetini ve haftalık gelir/giderlerini takip et.</li>
+        <li><strong>Sağlık ve ilişkiler:</strong> Diyetisyen, spor psikoloğu, aile ziyareti ve topluluk desteğiyle dengeni koru.</li>
+        <li><strong>Tribün Sesi:</strong> Performansına göre haberleri, taraftar yorumlarını ve sosyal akışı gör.</li>
+      </ul>
+
+      <h3>Kayıt ve emeklilik</h3>
+      <p>Oyun ilerlemeni otomatik kaydeder. Ayrıca kariyerini elle kaydedebilir, 10 kayıt yuvasını yönetebilir veya aktif kariyerini silebilirsin. Emeklilikte kariyer arşivini inceleyip teknik direktörlük ya da yorumculuk rolünü seçebilirsin.</p>
+    </div>
+    <div id="career-profile-summary"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="update-notice" class="update-notice" role="status" aria-live="polite" hidden>
+    <span>Yeni oyun sürümü hazır.</span>
+    <button id="apply-update" type="button">Şimdi güncelle</button>
+  </div>
+  <script src="league-simulation.js"></script>
+  <script src="cup-competition.js"></script>
+  <script src="investment-simulation.js"></script>
+  <script src="career-data.js"></script>
+  <script src="match-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

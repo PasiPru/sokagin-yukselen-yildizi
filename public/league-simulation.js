@@ -1,0 +1,267 @@
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  root.LeagueSimulation = api;
+})(globalThis, function () {
+  const CLUB_STRENGTHS = new Map([
+    ["galatasaray", 90], ["fenerbahce", 89], ["besiktas", 87], ["trabzonspor", 84],
+    ["bayern munich", 95], ["real madrid", 96], ["fc barcelona", 94],
+    ["barcelona", 94], ["manchester city", 95], ["liverpool", 93], ["arsenal", 92],
+    ["paris saint-germain", 94], ["inter milan", 91], ["inter", 91], ["juventus", 89],
+    ["ac milan", 88], ["borussia dortmund", 89], ["bayer leverkusen", 89],
+    ["atletico madrid", 88], ["napoli", 87], ["ajax", 84],
+    ["mke ankaragucu", 72], ["bursaspor", 74], ["samsunspor", 79],
+    ["goztepe", 77], ["basaksehir", 79], ["istanbul basaksehir", 79], ["adana demirspor", 77], ["hatayspor", 73],
+    ["manchester united", 87], ["chelsea", 88], ["tottenham hotspur", 86],
+    ["aston villa", 86], ["newcastle united", 85], ["brighton & hove albion", 83],
+    ["sevilla fc", 83], ["real betis", 83], ["valencia cf", 82], ["athletic bilbao", 85],
+    ["as roma", 86], ["atalanta", 86], ["ssc napoli", 87], ["rb leipzig", 86],
+    ["paris saint germain", 94], ["psg", 94], ["olympique de marseille", 85], ["as monaco", 84]
+  ].map(([name, strength]) => [normalizedName(name), strength]));
+  const TIER_BASE_STRENGTH = [56, 61, 66, 72, 78];
+
+  function normalizedName(name) {
+    return String(name || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/ı/g, "i")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+  }
+
+  function hashName(name) {
+    let hash = 2166136261;
+    for (const character of normalizedName(name)) {
+      hash ^= character.charCodeAt(0);
+      hash = Math.imul(hash, 16777619);
+    }
+    return hash >>> 0;
+  }
+
+  function createRandom(seed) {
+    let value = typeof seed === "number" && Number.isFinite(seed) ? seed >>> 0 : hashName(seed);
+    return function () {
+      value = (value + 0x6d2b79f5) >>> 0;
+      let sample = value;
+      sample = Math.imul(sample ^ (sample >>> 15), sample | 1);
+      sample ^= sample + Math.imul(sample ^ (sample >>> 7), sample | 61);
+      return ((sample ^ (sample >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function teamStrength(name, tier = 2) {
+    const normalized = normalizedName(name);
+    const knownStrength = CLUB_STRENGTHS.get(normalized);
+    if (knownStrength !== undefined) return knownStrength;
+    const safeTier = Number.isInteger(tier) ? Math.max(0, Math.min(4, tier)) : 2;
+    const variation = (hashName(name) % 11) - 5;
+    return TIER_BASE_STRENGTH[safeTier] + variation;
+  }
+
+  function evolveTeamStrength({ current, baseline, rank, teamCount, pointsPerGame, averagePointsPerGame, variation = 0 } = {}) {
+    const base = Number.isFinite(baseline) ? baseline : 60;
+    const rating = Number.isFinite(current) ? current : base;
+    const count = Math.max(1, Math.floor(Number(teamCount) || 1));
+    const safeRank = Math.max(1, Math.min(count, Math.floor(Number(rank) || count)));
+    const position = count > 1 ? ((count - 1) / 2 - (safeRank - 1)) / (count - 1) : 0;
+    const form = Math.max(-1, Math.min(1, (Number(pointsPerGame) || 0) - (Number(averagePointsPerGame) || 0)));
+    const noise = Math.max(-0.2, Math.min(0.2, Number(variation) || 0));
+    const change = position * 0.8 + form * 0.5 + noise + (base - rating) * 0.08;
+    return Math.max(Math.max(35, base - 8), Math.min(Math.min(100, base + 8), rating + change));
+  }
+
+  function sampleGoals(expectedGoals, random = Math.random) {
+    const lambda = Math.max(0.1, Math.min(3.2, Number(expectedGoals) || 0.1));
+    const threshold = Math.exp(-lambda);
+    let product = 1;
+    let goals = 0;
+    do {
+      const sample = Number(random());
+      product *= Math.max(Number.EPSILON, Math.min(1 - Number.EPSILON, Number.isFinite(sample) ? sample : 0.5));
+      goals++;
+    } while (product > threshold && goals < 100);
+    return Math.min(5, goals - 1);
+  }
+
+  function expectedGoals(attack, defense, home, form = 0, tacticalBonus = 0) {
+    const strengthDifference = (attack - defense) / 20;
+    const formBonus = Math.max(-1, Math.min(1, Number(form) || 0)) * 0.14;
+    const tactic = Math.max(-0.25, Math.min(0.25, Number(tacticalBonus) || 0));
+    const homeBonus = home ? 0.18 : 0;
+    return Math.max(0.18, Math.min(2.8, 1.2 + strengthDifference * 0.52 + formBonus + tactic + homeBonus));
+  }
+
+  function boundedStat(value) {
+    return Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 50;
+  }
+
+  function boundedMomentum(value) {
+    return Number.isFinite(Number(value)) ? Math.max(-100, Math.min(100, Number(value))) : 0;
+  }
+
+  function evolveMatchDynamics({ momentum, confidence, successful, goalsFor = 0, goalsAgainst = 0 } = {}) {
+    const scored = Math.max(0, Math.floor(Number(goalsFor) || 0));
+    const conceded = Math.max(0, Math.floor(Number(goalsAgainst) || 0));
+    return {
+      momentum: boundedMomentum(boundedMomentum(momentum) + (successful ? 8 : -7) + scored * 12 - conceded * 14),
+      confidence: boundedStat(boundedStat(confidence) + (successful ? 4 : -5) + scored * 8 - conceded * 7)
+    };
+  }
+
+  function matchDecisionModifier({ momentum, confidence, effect } = {}) {
+    const safeMomentum = boundedMomentum(momentum);
+    const safeConfidence = boundedStat(confidence);
+    const riskyEffect = ["dribble", "power", "panenka", "tackle"].includes(effect);
+    const overconfidencePenalty = riskyEffect ? Math.max(0, safeConfidence - 85) * 0.004 : 0;
+    return Math.max(-0.14, Math.min(0.1,
+      safeMomentum * 0.0005 + (safeConfidence - 50) * 0.0008 - overconfidencePenalty));
+  }
+
+  function applyMomentumToScoringChance(chance, momentum, maximumChance) {
+    const maximum = Number.isFinite(maximumChance) ? Math.max(0, maximumChance) : 1;
+    const safeChance = Number.isFinite(chance) ? Math.max(0, chance) : 0;
+    return Math.max(0, Math.min(maximum, safeChance * (1 + boundedMomentum(momentum) * 0.0005)));
+  }
+  function simulateEconomyBalance({ seasons = 10, startingMoney = 6000, salary = 4500, rating = 68, random = Math.random } = {}) {
+    const seasonCount = Math.max(1, Math.min(20, Math.floor(Number(seasons) || 10)));
+    let money = Math.max(0, Number(startingMoney) || 0);
+    let currentRating = Math.max(40, Math.min(99, Number(rating) || 68));
+    const history = [];
+    for (let season = 1; season <= seasonCount; season++) {
+      const performance = Number(random());
+      const safePerformance = Number.isFinite(performance) ? Math.max(0, Math.min(1, performance)) : 0.5;
+      const weeklyIncome = Math.max(0, Number(salary) || 0) * 34;
+      const performanceBonus = safePerformance > 0.62 ? 1600 : safePerformance > 0.35 ? 700 : 0;
+      const weeklyExpenses = 1200 + (season > 3 ? 350 : 0);
+      const investmentIncome = money > 250000 ? 4000 : money > 100000 ? 1800 : 0;
+      money = Math.max(0, money + weeklyIncome + performanceBonus + investmentIncome - weeklyExpenses * 34);
+      currentRating = Math.max(45, Math.min(99, currentRating + (safePerformance - 0.5) * 1.8));
+      history.push({ season, money: Math.round(money), rating: Number(currentRating.toFixed(1)) });
+    }
+    return { seasons: seasonCount, money: Math.round(money), rating: Number(currentRating.toFixed(1)), history };
+  }
+  function simulatePenaltyConversions({ attempts = 1000, conversionRate = 0.76, random = Math.random } = {}) {
+    const count = Math.max(1, Math.min(10000, Math.floor(Number(attempts) || 1000)));
+    const rate = Math.max(0, Math.min(1, Number(conversionRate) || 0));
+    let goals = 0;
+    for (let attempt = 0; attempt < count; attempt++) {
+      const sample = Number(random());
+      if (Number.isFinite(sample) && sample < rate) goals++;
+    }
+    return { attempts: count, goals, rate: goals / count };
+  }
+  function simulateChampionshipOdds({ seasons = 100, teamStrength = 90, opponentStrength = 80, random = Math.random } = {}) {
+    const seasonCount = Math.max(1, Math.min(1000, Math.floor(Number(seasons) || 100)));
+    let championships = 0;
+    for (let season = 0; season < seasonCount; season++) {
+      const strengths = [Number(teamStrength) || 90];
+      for (let team = 1; team < 20; team++) {
+        const variation = (Number(random()) - 0.5) * 8;
+        strengths.push(Math.max(35, Math.min(99, (Number(opponentStrength) || 80) + variation)));
+      }
+      const points = Array(20).fill(0);
+      for (let home = 0; home < 20; home++) {
+        for (let away = home + 1; away < 20; away++) {
+          const first = simulateMatch(`Team ${home}`, `Team ${away}`, {
+            random,
+            homeStrength: strengths[home],
+            awayStrength: strengths[away]
+          });
+          if (first.homeScore > first.awayScore) points[home] += 3;
+          else if (first.homeScore === first.awayScore) { points[home]++; points[away]++; }
+          else points[away] += 3;
+          const second = simulateMatch(`Team ${away}`, `Team ${home}`, {
+            random,
+            homeStrength: strengths[away],
+            awayStrength: strengths[home]
+          });
+          if (second.homeScore > second.awayScore) points[away] += 3;
+          else if (second.homeScore === second.awayScore) { points[away]++; points[home]++; }
+          else points[home] += 3;
+        }
+      }
+      const teamPoints = points[0];
+      if (points.every((value, index) => index === 0 || value < teamPoints)) championships++;
+    }
+    return {
+      seasons: seasonCount,
+      championships,
+      championshipRate: championships / seasonCount
+    };
+  }
+
+  function playerScoringChance({ skill, relevantRating, form, energy, fatigue, assist = false } = {}) {
+    const quality = boundedStat(skill) * 0.65 +
+      boundedStat(relevantRating) * 0.2 +
+      boundedStat(form) * 0.15;
+    const qualityMultiplier = 0.55 + quality / 100 * 0.9;
+    const readinessMultiplier = Math.max(0.75, Math.min(1.05,
+      0.9 + (boundedStat(energy) - boundedStat(fatigue)) / 1000));
+    const baseChance = assist ? 0.09 : 0.11;
+    const maximumChance = assist ? 0.18 : 0.2;
+    return Math.max(0.02, Math.min(maximumChance, baseChance * qualityMultiplier * readinessMultiplier));
+  }
+
+  function playerConcessionChance({ skill, relevantRating, form, energy, fatigue } = {}) {
+    const quality = boundedStat(skill) * 0.55 +
+      boundedStat(relevantRating) * 0.3 +
+      boundedStat(form) * 0.15;
+    const defensiveMultiplier = 1.5 - quality / 100;
+    const pressureMultiplier = Math.max(0.75, Math.min(1.4,
+      1 + (boundedStat(fatigue) - boundedStat(energy)) / 200));
+    return Math.max(0.015, Math.min(0.15, 0.08 * defensiveMultiplier * pressureMultiplier));
+  }
+
+  function simulateMatch(homeTeam, awayTeam, options = {}) {
+    const random = typeof options.random === "function" ? options.random : Math.random;
+    const homeStrength = Number.isFinite(options.homeStrength)
+      ? options.homeStrength
+      : teamStrength(homeTeam, options.homeTier);
+    const awayStrength = Number.isFinite(options.awayStrength)
+      ? options.awayStrength
+      : teamStrength(awayTeam, options.awayTier);
+    return {
+      homeScore: sampleGoals(expectedGoals(homeStrength, awayStrength, true, options.homeForm, options.homeTacticalBonus), random),
+      awayScore: sampleGoals(expectedGoals(awayStrength, homeStrength, false, options.awayForm, options.awayTacticalBonus), random),
+      homeStrength,
+      awayStrength
+    };
+  }
+
+  function createGoalSchedule(goalsFor, goalsAgainst, options = {}) {
+    const random = typeof options.random === "function" ? options.random : Math.random;
+    const startMinute = Math.max(1, Math.min(90, Math.floor(Number(options.startMinute) || 1)));
+    const endMinute = Math.max(startMinute, Math.min(90, Math.floor(Number(options.endMinute) || 90)));
+    const minuteRange = endMinute - startMinute + 1;
+    const schedule = [];
+
+    for (const [side, count] of [["for", goalsFor], ["against", goalsAgainst]]) {
+      const safeCount = Math.max(0, Math.min(12, Math.floor(Number(count) || 0)));
+      for (let index = 0; index < safeCount; index++) {
+        const sample = Number(random());
+        const normalizedSample = Number.isFinite(sample) ? Math.max(0, Math.min(1 - Number.EPSILON, sample)) : 0.5;
+        schedule.push({ side, minute: startMinute + Math.floor(normalizedSample * minuteRange) });
+      }
+    }
+
+    return schedule.sort((a, b) => a.minute - b.minute || a.side.localeCompare(b.side));
+  }
+
+  return {
+    teamStrength,
+    evolveTeamStrength,
+    expectedGoals,
+    simulateMatch,
+    createRandom,
+    createGoalSchedule,
+    playerScoringChance,
+    playerConcessionChance,
+    evolveMatchDynamics,
+    matchDecisionModifier,
+    applyMomentumToScoringChance,
+    simulateEconomyBalance,
+    simulatePenaltyConversions,
+    simulateChampionshipOdds
+  };
+});
