@@ -697,6 +697,7 @@ const COOLDOWN_ACTIVITIES = window.MatchData.COOLDOWN_ACTIVITIES;
 const INJURY_SAFE_ACTIVITIES = window.MatchData.INJURY_SAFE_ACTIVITIES;
 const TRAINING_FOCI = window.MatchData.TRAINING_FOCI;
 const PLAN_LIBRARY = window.MatchData.PLAN_LIBRARY;
+const createTeamRoster = window.MatchData.createTeamRoster;
 const STORY_EVENTS = [
   { id: "weak-foot", title: "Zayıf ayağın için özel çalışma", description: "Antrenör sol ayağını neredeyse hiç kullanmadığını fark etti. Bireysel çalışma için zaman ayırabilirsin.", choices: [{ title: "Özel seanslara yazıl", description: "Yetenek ve yorgunluk dengesi", changes: { skill: 2, fatigue: 4 }, traits: { weakFoot: 1 } }, { title: "Güçlü ayağına odaklan", description: "Kısa vadede daha az yük", changes: { skill: 1, morale: 1 } }] },
   { id: "position-evolution", title: "Mevkiini yeniden keşfet", description: "Hızın biraz gerilese de oyun görüşün arttı. Hoca başka bir rolde daha etkili olabileceğini düşünüyor.", choices: [{ title: "Oyun kurucu rolünü dene", description: "Mevkin Ofansif Orta Saha olur", changes: { skill: 1, coachTrust: 3 }, set: { position: "Ofansif Orta Saha" } }, { title: "Merkezde iki yönlü oyna", description: "Mevkin Merkez Orta Saha olur", changes: { chem: 3, coachTrust: 2 }, set: { position: "Merkez Orta Saha" } }] },
@@ -829,11 +830,18 @@ function normalizeMatchStatistics(match) {
   match.scoreAgainst = clamp(Number.isFinite(match.scoreAgainst) ? Math.floor(match.scoreAgainst) : 0, 0, 12);
   match.goals = clamp(Number.isFinite(match.goals) ? Math.floor(match.goals) : 0, 0, 6);
   match.assists = clamp(Number.isFinite(match.assists) ? Math.floor(match.assists) : 0, 0, 6);
+  for (const key of ["passesAttempted", "passesCompleted", "passesFailed", "keyPasses", "shots", "shotsOnTarget", "dribblesAttempted", "dribblesCompleted", "dribblesFailed", "tacklesAttempted", "tacklesFailed", "blocks", "saves", "penaltiesSaved", "tackles", "interceptions"]) {
+    match[key] = clamp(Number.isFinite(match[key]) ? Math.floor(match[key]) : 0, 0, 100);
+  }
   match.assistMinutes = Array.isArray(match.assistMinutes) ? match.assistMinutes : [];
   match.goalMinutes = Array.isArray(match.goalMinutes) ? match.goalMinutes : [];
   match.goals = Math.min(match.goals, match.scoreFor);
   match.assists = Math.min(match.assists, match.scoreFor - match.goals);
   match.goals = Math.max(0, match.goals);
+}
+function incrementMatchStat(match, key) {
+  const current = Number(match[key]);
+  match[key] = clamp(Number.isFinite(current) ? Math.floor(current) + 1 : 1, 0, 100);
 }
 function scaledSkillGain(baseGain) {
   const skill = Number.isFinite(state.stats.skill) ? state.stats.skill : 0;
@@ -1488,14 +1496,61 @@ function restoreState(parsed) {
     match.assistMinutes = Array.isArray(match.assistMinutes) ? match.assistMinutes : [];
     match.goalMinutes = Array.isArray(match.goalMinutes) ? match.goalMinutes : [];
     match.usedHighlightIds = Array.isArray(match.usedHighlightIds) ? match.usedHighlightIds : [];
+    normalizeMatchStatistics(match);
+    match.pendingChain = match.pendingChain && Array.isArray(match.pendingChain.choices)
+      ? match.pendingChain
+      : null;
+    match.decisionHistory = Array.isArray(match.decisionHistory) ? match.decisionHistory.slice(-8) : [];
+    match.teammateInteractionStats = match.teammateInteractionStats &&
+      typeof match.teammateInteractionStats === "object" && !Array.isArray(match.teammateInteractionStats)
+      ? match.teammateInteractionStats
+      : {};
+    match.momentTypes = Array.isArray(match.momentTypes) && match.momentTypes.length === match.moments.length
+      ? match.momentTypes.map(type => type === "teammate" ? "teammate" : "critical")
+      : Array(match.moments.length).fill("critical");
+    match.teamChemistry = Number.isFinite(Number(match.teamChemistry)) ? clamp(match.teamChemistry) : teammateBondAverage();
+    match.teammateName = typeof match.teammateName === "string" ? match.teammateName : "Takım arkadaşın";
+    match.teammatePosition = typeof match.teammatePosition === "string" ? match.teammatePosition : "Forvet";
+    match.teammateBond = Number.isFinite(Number(match.teammateBond)) ? clamp(match.teammateBond) : match.teamChemistry;
+    match.playerRole = typeof match.playerRole === "string"
+      ? match.playerRole
+      : state.position === "Kaleci" ? "Kaleci" : POSITION_ROLES[state.position] || "Hücum";
+    match.playerRating = Number.isFinite(Number(match.playerRating)) ? Number(match.playerRating) : state.stats.streetRating;
+    if (match.playerRating > 0 && match.playerRating <= 10) match.playerRating *= 10;
+    match.playerPassing = Number.isFinite(Number(match.playerPassing))
+      ? clamp(match.playerPassing)
+      : state.stats.mental * 0.4 + state.stats.skill * 0.2 + (Number(state.storyTraits.gameVision) || 0) * 0.2 + (Number(state.storyTraits.passIQ) || 0) * 0.2;
+    match.playerVision = Number.isFinite(Number(match.playerVision))
+      ? clamp(match.playerVision)
+      : state.stats.mental * 0.5 + (Number(state.storyTraits.gameVision) || 0) * 0.5;
+    match.playerDribbling = Number.isFinite(Number(match.playerDribbling))
+      ? clamp(match.playerDribbling)
+      : state.stats.speed * 0.55 + state.stats.skill * 0.45;
+    match.playerShooting = Number.isFinite(Number(match.playerShooting)) ? clamp(match.playerShooting) : state.stats.skill;
+    match.playerDefense = Number.isFinite(Number(match.playerDefense)) ? clamp(match.playerDefense) : state.stats.resilience;
+    match.playerPhysical = Number.isFinite(Number(match.playerPhysical)) ? clamp(match.playerPhysical) : state.stats.resilience;
+    match.opponentDefense = Number.isFinite(Number(match.opponentDefense))
+      ? clamp(match.opponentDefense)
+      : (Number(match.opponentStrength) || 60) * 0.78;
+    match.teamTactic = typeof match.teamTactic === "string" ? match.teamTactic : "Dengeli";
+    match.opponentPosition = typeof match.opponentPosition === "string" ? match.opponentPosition : "savunmacı";
+    match.opponentTactic = ["high-press", "low-block", "counter", "balanced"].includes(match.opponentTactic)
+      ? match.opponentTactic
+      : "balanced";
+    match.injuryRisk = Number.isFinite(Number(match.injuryRisk)) ? clamp(match.injuryRisk, 0, 0.18) : 0;
+    match.teamInteractionCount = Number.isInteger(match.teamInteractionCount)
+      ? Math.max(0, Math.min(16, match.teamInteractionCount))
+      : match.momentTypes.filter(type => type === "teammate").length;
+    match.criticalMomentCount = Number.isInteger(match.criticalMomentCount)
+      ? Math.max(0, Math.min(7, match.criticalMomentCount))
+      : match.moments.length - match.teamInteractionCount;
     match.startingRole = match.startingRole === "bench" ? "bench" : "starter";
     if (typeof match.pendingSubstitution !== "boolean") match.pendingSubstitution = false;
     if (typeof match.playerEntered !== "boolean") match.playerEntered = !match.pendingSubstitution;
-    const roleLimit = match.startingRole === "bench" ? 4 : 6;
     const savedLimit = Number.isInteger(match.maxCriticalMoments)
       ? match.maxCriticalMoments
       : match.moments.length;
-    match.maxCriticalMoments = Math.max(0, Math.min(roleLimit, savedLimit));
+    match.maxCriticalMoments = Math.max(0, Math.min(24, savedLimit));
     match.momentIndex = Math.max(0, Math.min(
       match.moments.length,
       Number.isInteger(match.momentIndex) ? match.momentIndex : 0
@@ -2296,14 +2351,11 @@ function ensureLivingCoachAndTeammates() {
     ];
     state.coachProfile = coaches[randomInt(0, coaches.length - 1)];
   }
-  if (!Array.isArray(state.teammates) || state.teammates.length < 3) {
-    const names = ["Kerem Şahin", "Luca Bianchi", "Noah Meyer", "Mateo Silva", "Arda Kılıç"];
-    state.teammates = names.slice(0, 3).map((name, index) => ({
-      name,
-      position: ["Kaleci", "Stoper", "Forvet"][index],
-      bond: 55 + randomInt(0, 15),
-      season: state.season
-    }));
+  const clubName = teamBaseName(currentClub());
+  const rosterClub = state.teammates?.[0]?.club;
+  if (!Array.isArray(state.teammates) || state.teammates.length < 3 ||
+      rosterClub !== clubName) {
+    state.teammates = createTeamRoster(clubName, state.season);
   }
 }
 function unlockAchievement(id) {
@@ -2605,6 +2657,19 @@ function scheduleTeamGoals(match, startMinute = 1) {
   });
   match.teamGoalEventIndex = 0;
 }
+function replaceScheduledTeamGoalWithPlayerGoal(match, minute) {
+  if (!match || !(Number(match.teamScoreFor) > 0)) return false;
+  if (!Array.isArray(match.teamGoalEvents)) scheduleTeamGoals(match, minute + 1);
+  const nextEventIndex = Number.isInteger(match.teamGoalEventIndex) ? match.teamGoalEventIndex : 0;
+  const scheduledGoalIndex = match.teamGoalEvents.findIndex((event, index) =>
+    index >= nextEventIndex && event.side === "for"
+  );
+  if (scheduledGoalIndex < 0) return false;
+  match.teamGoalEvents.splice(scheduledGoalIndex, 1);
+  match.teamScoreFor = Math.max(0, Number(match.teamScoreFor) - 1);
+  match.scoreFor++;
+  return true;
+}
 function matchMomentumBand(momentum) {
   return momentum >= 35 ? "team" : momentum <= -35 ? "opponent" : "balanced";
 }
@@ -2652,12 +2717,15 @@ function createTeamCommunication(match) {
   const teammates = Array.isArray(state.teammates) ? state.teammates : [];
   const teammate = teammates[randomInt(0, Math.max(0, teammates.length - 1))];
   const teammateName = teammate?.name || "Takım arkadaşın";
-  const fromForwards = state.position !== "Kaleci" && gameRandom() < 0.5;
+  const teammatePosition = teammate?.position || "Forvet";
+  const title = teammatePosition === "Kaleci"
+    ? `${teammateName} topu sana açmak istiyor.`
+    : teammatePosition === "Stoper"
+      ? `${teammateName} geride seni bekleyip pas yolunu açıyor.`
+      : `${teammateName} senden top istiyor.`;
   return {
-    from: fromForwards ? "Forvet" : "Sağ kanat",
-    title: fromForwards
-      ? `${teammateName} senden top istiyor.`
-      : `${teammateName} sağ kanatta koşuya çıkıyor.`,
+    from: teammatePosition,
+    title,
     choices: [
       { label: "Pas ver", effect: "pass", description: "Takım uyumu ve asist ihtimali artar." },
       { label: "Duvar pası yap", effect: "wall", description: "Hızlı çözüm; riskli ama etkili." },
@@ -3301,7 +3369,7 @@ function renderMatch() {
   let content = "";
   if (match && match.phase === "live" && match.highlight) {
     const highlight = match.highlight;
-    content = `<div class="panel match-event"><div class="eyebrow">${highlight.minute}. DAKİKA · KRİTİK AN ${match.moments ? `· ${matchMomentProgress(match)}` : ""}</div><div class="match-context">SKOR ${match.scoreFor}-${match.scoreAgainst} · RAKİP ${escapeHtml(teamLabel(match.opponent))}</div><h3>${escapeHtml(highlight.title)}</h3><p>${escapeHtml(highlight.description)}</p>${match.lastDecisionResult ? `<div class="decision-result-card"><strong>${escapeHtml(match.lastDecisionResult)}</strong></div>` : ""}<div class="choice-grid">${highlight.choices.map((choice, index) => `<button class="choice-button" data-match-choice="${index}"><strong>${escapeHtml(choice.title)}</strong><small>${escapeHtml(choice.description)}</small><small class="decision-probability">${escapeHtml(choiceProbabilityLabel(choice))}</small></button>`).join("")}</div>${dynamicsPanel}</div>${mentalityPanel}`;
+    content = `<div class="panel match-event"><div class="eyebrow">${highlight.minute}. DAKİKA · ${highlight.eventType === "teammate" ? "TAKIM ARKADAŞI ETKİLEŞİMİ" : "KRİTİK AN"} · ${matchMomentPeriod(match)}</div><div class="match-context">SKOR ${match.scoreFor}-${match.scoreAgainst} · RAKİP ${escapeHtml(teamLabel(match.opponent))}</div><h3>${escapeHtml(highlight.title)}</h3><p>${escapeHtml(highlight.description)}</p>${match.lastDecisionResult ? `<div class="decision-result-card"><strong>${escapeHtml(match.lastDecisionResult)}</strong></div>` : ""}<div class="choice-grid">${highlight.choices.map((choice, index) => `<button class="choice-button" data-match-choice="${index}"><strong>${escapeHtml(choice.title)}</strong><small>${escapeHtml(choice.description)}</small><small class="decision-probability">${escapeHtml(choiceProbabilityLabel(choice))}</small></button>`).join("")}</div>${dynamicsPanel}</div>${mentalityPanel}`;
   } else if (match && match.phase === "live" && match.pendingSubstitution) {
     content = `<div class="panel match-event"><div class="eyebrow">${match.entryMinute}′ · OYUNA GİRİŞ</div><div class="match-context">SKOR ${match.scoreFor}-${match.scoreAgainst} · RAKİP ${escapeHtml(teamLabel(match.opponent))}</div><h3>${match.startingRole === "bench" ? "Yedek kulübesinden sahaya giriyorsun" : "Rotasyon oyuncusu olarak maça giriyorsun"}</h3><p>İlk bölümü yedek kulübesinden izledin. Takımın maç akışı aşağıda; şimdi sahaya çıkıp kritik anlara dahil olabilirsin.</p>${dynamicsPanel}<div class="match-log">${match.log.slice(0, 5).map(item => `<div class="log-item"><span>${escapeHtml(item.text)}</span><strong>${escapeHtml(item.value)}</strong></div>`).join("")}</div><div class="action-row"><button class="button button-primary" id="substitution-entry">${match.entryMinute}′ OYUNA GİR</button></div></div>${mentalityPanel}`;
   } else if (isLive && match.teamCommunication) {
@@ -3320,14 +3388,16 @@ function renderMatch() {
     const trustSummary = trustChange === null ? "" : `<p class="rating-note">Hoca güveni: ${trustChange >= 0 ? "+" : ""}${trustChange} · ${Math.round(state.coachTrust)}% · Kadro: ${escapeHtml(squadRoleLabel())}${trustStatusChange}</p>`;
     const roleSummary = match.startingRole ? `<p class="subtle">Maça ${escapeHtml(squadRoleLabel(match.startingRole))} statüsünde başladın${match.startingRole !== "starter" && match.playerEntered ? ` · ${match.entryMinute}′ oyuna girdin` : ""}.</p>` : "";
     const positionMatchStat = state.position === "Kaleci"
-      ? `<p class="rating-note">Kurtarış ${match.saves || 0} · Penaltı kurtarma ${match.penaltiesSaved || 0} · ${match.scoreAgainst === 0 ? "Gol yemeden bitirdi" : "Gol yedi"}</p>`
+      ? `<p class="rating-note">Kurtarış ${match.saves || 0} · Penaltı kurtarma ${match.penaltiesSaved || 0} · Degaj pası ${match.passesCompleted || 0}/${match.passesAttempted || 0}</p>`
       : ["Sağ Bek", "Sol Bek", "Stoper", "Sağ Kanat Bek", "Sol Kanat Bek"].includes(state.position)
-        ? `<p class="rating-note">Başarılı müdahale ${match.tackles || 0} · ${match.scoreAgainst === 0 ? "Gol yemeden bitirdi" : "Savunmada eksikler"}</p>`
-        : "";
+        ? `<p class="rating-note">Müdahale ${match.tackles || 0}/${match.tacklesAttempted || 0} · Pas arası ${match.interceptions || 0} · Blok ${match.blocks || 0}</p>`
+        : ["Ön Libero", "Merkez Orta Saha", "Ofansif Orta Saha"].includes(state.position)
+          ? `<p class="rating-note">Pas ${match.passesCompleted || 0}/${match.passesAttempted || 0} · Kilit pas ${match.keyPasses || 0} · Top kazanma ${match.tackles || 0}</p>`
+          : `<p class="rating-note">Şut ${match.shots || 0} · İsabet ${match.shotsOnTarget || 0} · Çalım ${match.dribblesCompleted || 0}/${match.dribblesAttempted || 0}</p>`;
     const matchAwardSummary = match.award
       ? `<div class="match-award-card"><span>🏆</span><strong>${escapeHtml(match.award)}</strong><small>Maç performansına göre verilen ödül</small></div>`
       : "";
-    content = `${pressPanel}<div class="panel match-score-summary"><div class="eyebrow">HAFTA ${state.week} · MAÇ RAPORU</div><div class="rating-ring" style="--rating-angle:${Math.max(0, Math.min(10, match.rating)) * 36}deg"><div class="rating-big">${match.rating.toFixed(1)}</div></div><p class="subtle">Maç reytingin · ${match.goals} gol · ${match.assists} asist</p>${roleSummary}${positionMatchStat}${matchAwardSummary}<p><strong>${escapeHtml(match.outcome)}</strong></p><p class="rating-note">Gol reytinge +0,6 · Asist +0,3 · Performans, mevki, yorgunluk ve sonucu da hesaba katıldı.</p>${trustSummary}</div>
+    content = `${pressPanel}<div class="panel match-score-summary"><div class="eyebrow">HAFTA ${state.week} · MAÇ RAPORU</div><div class="rating-ring" style="--rating-angle:${Math.max(0, Math.min(10, match.rating)) * 36}deg"><div class="rating-big">${match.rating.toFixed(1)}</div></div><p class="subtle">Maç reytingin · ${match.goals} gol · ${match.assists} asist</p>${roleSummary}${positionMatchStat}${matchAwardSummary}<p><strong>${escapeHtml(match.outcome)}</strong></p><p class="rating-note">Goller, mevkiye göre maç aksiyonları, yorgunluk ve maç sonucu reytinge yansır.</p>${trustSummary}</div>
       <div class="panel" style="margin-top:12px"><div class="panel-heading"><h2>Maç raporu</h2><span>${match.minute}′</span></div><div class="match-log">${match.log.map(item => `<div class="log-item"><span>${escapeHtml(item.text)}</span><strong>${escapeHtml(item.value)}</strong></div>`).join("")}</div>
       <div class="action-row match-advance-actions">${!state.cupMatchPlayed && state.leagueMatchPlayed && cupFixtureForCurrentWeek()
         ? state.pendingPressConference
@@ -3388,12 +3458,9 @@ function renderMatchAtmosphere(match) {
   const label = atmosphere >= 90 ? "Final/derbi baskısı" : atmosphere >= 75 ? "Yüksek atmosfer" : "Normal lig atmosferi";
   return `<div class="match-atmosphere" aria-label="Maç atmosferi"><div><strong>Maç atmosferi</strong><span>${atmosphere}/100 · ${label}</span></div><div class="confidence-track" role="meter" aria-label="Maç atmosferi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${atmosphere}"><span style="width:${atmosphere}%"></span></div></div>`;
 }
-function matchMomentProgress(match) {
-  if (match.playMode === "critical") {
-    const decisionIndex = match.decisionMomentIndices.indexOf(match.momentIndex);
-    return `${decisionIndex + 1} / ${match.decisionMomentIndices.length}`;
-  }
-  return `${match.momentIndex + 1} / ${match.moments.length}`;
+function matchMomentPeriod(match) {
+  if (match.minute < 45) return "İlk yarı";
+  return match.minute < 75 ? "İkinci yarı" : "Son bölüm";
 }
 function productTierName(tier) { return ["Başlangıç", "Amatör", "Kaliteli", "Pro", "Elit"][tier] || "Elit"; }
 function productKindLabel(kind) {
@@ -4939,9 +5006,14 @@ function enterMatchAsSubstitute() {
   match.clockSeconds = match.entryMinute * 60;
   match.lastEventMinute = match.entryMinute;
   match.log.unshift({ text: `${match.entryMinute}′ ${state.player.name} oyuna girdi`, value: "Yedek değişikliği" });
-  const count = criticalMomentCount(4, match.startingEnergy, match.mentality);
-  match.maxCriticalMoments = count;
-  match.moments = createCriticalMomentSchedule(count, match.startingEnergy, match.mentality, match.entryMinute);
+  const count = criticalMomentCount(match, state.stats.energy, match.mentality);
+  const teamInteractionCount = teammateInteractionMomentCount(match, state.stats.energy, match.mentality);
+  const totalMoments = count + teamInteractionCount;
+  match.criticalMomentCount = count;
+  match.teamInteractionCount = teamInteractionCount;
+  match.maxCriticalMoments = totalMoments;
+  match.moments = createCriticalMomentSchedule(totalMoments, state.stats.energy, match.mentality, match.entryMinute);
+  match.momentTypes = createMatchMomentTypes(match.moments.length, teamInteractionCount);
   match.momentSecondOffsets = createCriticalMomentSecondOffsets(match.moments);
   match.momentIndex = 0;
   configureMatchDecisionMoments(match);
@@ -5027,6 +5099,24 @@ function beginMatch() {
   const fixture = activeCupMatch ? activeCupMatch.fixture : leagueFixture;
   const competitionId = activeCupMatch ? activeCupMatch.competition.id : "league";
   const teamResult = simulatePlayerFixture(opponent, true, fixture, competitionId);
+  const opponentDetails = CLUB_DETAILS_BY_NAME[teamBaseName(opponent)];
+  const opponentPositions = ["Kaleci", "Defans", "Orta saha", "Hücum"];
+  const featuredTeammate = Array.isArray(state.teammates) && state.teammates.length
+    ? state.teammates[randomInt(0, state.teammates.length - 1)]
+    : null;
+  const ownDetails = CLUB_DETAILS_BY_NAME[teamBaseName(currentClub())];
+  const ownStrength = getTeamStrength(currentClub(), ownDetails?.tier ?? state.proTier ?? 2);
+  const opponentStrength = getTeamStrength(opponent, opponentDetails?.tier ?? state.proTier ?? 2);
+  const opponentTactic = opponentStrength >= ownStrength + 9
+    ? "high-press"
+    : opponentStrength <= ownStrength - 9
+      ? "counter"
+      : ["high-press", "low-block", "counter", "balanced"][randomInt(0, 3)];
+  const gameVision = Number(state.storyTraits.gameVision) || 50;
+  const passIQ = Number(state.storyTraits.passIQ) || 50;
+  const playerRating = Number.isFinite(Number(state.lastRating))
+    ? Number(state.lastRating) * 10
+    : Number(state.stats.streetRating) || 50;
   state.match = {
     phase: "live", competition: activeCupMatch ? "cup" : "league",
     competitionId, home: teamResult.home, away: teamResult.away,
@@ -5040,6 +5130,37 @@ function beginMatch() {
     nextCommentaryMinute: (startingRole === "starter" ? 0 : 65) + randomInt(3, 5),
     nextCommunicationMinute: (startingRole === "starter" ? 22 : 68) + randomInt(0, 8),
     goals: 0, assists: 0, log: [{ text: "00:00 — Maç başladı", value: "Başlama vuruşu" }], highlight: null, derby, mentality: state.mentality, weather,
+    playerRole: POSITION_ROLES[state.position] || state.position,
+    playerSkill: state.stats.skill,
+    playerSpeed: state.stats.speed,
+    playerResilience: state.stats.resilience,
+    playerForm: state.stats.form,
+    playerRating,
+    playerPassing: state.stats.mental * 0.4 + state.stats.skill * 0.2 + gameVision * 0.2 + passIQ * 0.2,
+    playerVision: state.stats.mental * 0.5 + gameVision * 0.5,
+    playerDribbling: state.stats.speed * 0.55 + state.stats.skill * 0.45,
+    playerShooting: state.stats.skill,
+    playerDefense: state.stats.resilience,
+    playerPhysical: state.stats.resilience,
+    playerEnergy: state.stats.energy,
+    playerFatigue: state.stats.fatigue,
+    opponentDefense: opponentStrength * 0.78 + (opponentDetails?.tier === 0 ? 8 : 0),
+    opponentTactic,
+    teamTactic: state.storyTraits.coachTactic || "Dengeli",
+    teamChemistry: teammateBondAverage(),
+    teammateName: featuredTeammate?.name || "Takım arkadaşın",
+    teammatePosition: featuredTeammate?.position || "Forvet",
+    teammateBond: Number(featuredTeammate?.bond) || teammateBondAverage(),
+    coachTrust: state.coachTrust,
+    teamStrength: ownStrength,
+    opponentStrength,
+    opponentPosition: opponentPositions[randomInt(0, opponentPositions.length - 1)],
+    decisionHistory: [],
+    teammateInteractionStats: {},
+    momentTypes: [],
+    teamInteractionCount: 0,
+    criticalMomentCount: 0,
+    injuryRisk: 0,
     surface: weather.includes("çamurlu") ? "Yağmurlu ve çamurlu zemin" : weather === "Kar ve buz" ? "Karlı ve buzlu zemin" : getOriginSurface(),
     moments: [], momentIndex: 0, lastEventMinute: startingRole === "starter" ? 0 : 65,
     startingEnergy: state.stats.energy, usedHighlightIds: [], assistMinutes: [], goalMinutes: [], derbyStress,
@@ -5049,7 +5170,10 @@ function beginMatch() {
       ? { playerWins: state.careerRival.playerWins || 0, rivalWins: state.careerRival.rivalWins || 0 }
       : null,
     oldClubRelation: oldClubRelation(opponent),
-    saves: 0, penaltiesSaved: 0, tackles: 0, interceptions: 0,
+    saves: 0, penaltiesSaved: 0, tackles: 0, interceptions: 0, blocks: 0,
+    passesAttempted: 0, passesCompleted: 0, passesFailed: 0, keyPasses: 0,
+    shots: 0, shotsOnTarget: 0, dribblesAttempted: 0, dribblesCompleted: 0,
+    dribblesFailed: 0, tacklesAttempted: 0, tacklesFailed: 0,
     startingRole, playerEntered: startingRole === "starter", pendingSubstitution: startingRole !== "starter",
     maxCriticalMoments: 0,
     entryMinute: startingRole === "starter" ? 1 : 65, coachTrustBefore: state.coachTrust
@@ -5061,9 +5185,14 @@ function beginMatch() {
     else render();
     return;
   }
-  const count = criticalMomentCount(state.match.playMode === "critical" ? 4 : 6, state.match.startingEnergy, state.mentality);
-  state.match.maxCriticalMoments = count;
-  state.match.moments = createCriticalMomentSchedule(count, state.match.startingEnergy, state.mentality);
+  const count = criticalMomentCount(state.match, state.match.startingEnergy, state.mentality);
+  const teamInteractionCount = teammateInteractionMomentCount(state.match, state.match.startingEnergy, state.mentality);
+  const totalMoments = count + teamInteractionCount;
+  state.match.criticalMomentCount = count;
+  state.match.teamInteractionCount = teamInteractionCount;
+  state.match.maxCriticalMoments = totalMoments;
+  state.match.moments = createCriticalMomentSchedule(totalMoments, state.match.startingEnergy, state.mentality);
+  state.match.momentTypes = createMatchMomentTypes(state.match.moments.length, teamInteractionCount);
   state.match.momentSecondOffsets = createCriticalMomentSecondOffsets(state.match.moments);
   configureMatchDecisionMoments(state.match);
   if (!state.match.moments.length) {
@@ -5294,18 +5423,16 @@ function samplePoisson(lambda) {
   } while (product > threshold && count < 100);
   return count - 1;
 }
-function expectedCriticalMomentCount(mentality) {
-  return mentality === "attack" ? 2.5 : mentality === "defend" ? 1.7 : mentality === "controlled" ? 1.9 : 2.1;
-}
 function criticalScoringChance(effect) {
-  if (state.match?.highlight?.id === "forward-penalty") {
+  const scenarioId = matchScenarioId(state.match?.highlight);
+  if (scenarioId === "forward-penalty") {
     return effect === "panenka" ? 0.70 : PLAYER_PENALTY_CONVERSION_RATE;
   }
-  if (state.match?.highlight?.id === "defender-goalline") {
+  if (scenarioId === "defender-goalline") {
     return effect === "block" ? 0.16 : 0.10;
   }
   const isAssist = effect === "pass";
-  const isDirectGoal = ["finish", "power", "panenka", "dribble"].includes(effect);
+  const isDirectGoal = ["finish", "power", "panenka"].includes(effect);
   if (!isAssist && !isDirectGoal) return 0;
   const relevantRating = isAssist ? state.stats.mental : state.stats.speed;
   const chance = LeagueSimulation.playerScoringChance({
@@ -5318,6 +5445,9 @@ function criticalScoringChance(effect) {
   });
   const momentum = state.match && Number.isFinite(state.match.momentum) ? state.match.momentum : 0;
   return LeagueSimulation.applyMomentumToScoringChance(chance, momentum, isAssist ? 0.18 : 0.2);
+}
+function matchScenarioId(highlight = state.match?.highlight) {
+  return highlight?.sourceId || highlight?.id || "";
 }
 function criticalConcessionChance(effect) {
   const relevantRating = effect === "pass" ? state.stats.mental : state.stats.resilience;
@@ -5333,12 +5463,25 @@ function calculateHighlightSuccessChance(choice, match = state.match) {
   if (!choice || !match || !match.highlight) return 0.5;
   const boot = state.equipped.boot ? getItem(state.equipped.boot) : null;
   let successChance = 0.48 + state.stats.skill / 100 * 0.28 + state.stats.morale / 550 - state.stats.fatigue / 300;
-  if (match.highlight.id === "keeper-penalty") {
+  const scenarioId = matchScenarioId(match.highlight);
+  const passTypeSkill = {
+    through: match.playerVision,
+    long: (match.playerPassing + match.playerPhysical) / 2,
+    wall: (match.playerPassing + match.teamChemistry + match.teammateBond) / 3,
+    cross: match.playerPassing,
+    cutback: match.playerVision,
+    switch: match.playerVision,
+    "one-touch": match.playerPassing,
+    feet: match.playerPassing,
+    safe: match.playerPassing
+  }[choice.passType];
+  if (scenarioId === "keeper-penalty") {
     successChance = 0.24 + state.stats.skill / 100 * 0.08 + state.stats.mental / 100 * 0.06;
-  } else if (match.highlight.id === "defender-goalline") {
+  } else if (scenarioId === "defender-goalline") {
     successChance = GOALLINE_SAVE_CHANCE + state.stats.skill / 100 * 0.08 - state.stats.fatigue / 300;
   }
   if (choice.effect === "pass") successChance += Math.max(-0.04, Math.min(0.06, (teammateBondAverage() - 55) / 400));
+  if (Number.isFinite(passTypeSkill)) successChance += Math.max(-0.04, Math.min(0.04, (passTypeSkill - 65) / 1000));
   successChance += LeagueSimulation.matchDecisionModifier({
     momentum: match.momentum,
     confidence: match.confidence,
@@ -5383,16 +5526,16 @@ function calculateHighlightSuccessChance(choice, match = state.match) {
   if (boot && choice.effect === "pass") successChance += boot.passBonus || 0;
   successChance += equippedSupportBonus() * 0.004;
   if (boot && ["dribble", "finish"].includes(choice.effect)) successChance += boot.speedBonus || 0;
-  if (boot && match.highlight.id && match.highlight.id.includes("free-kick")) successChance += boot.setPieceBonus || 0;
+  if (boot && scenarioId.includes("free-kick")) successChance += boot.setPieceBonus || 0;
   if (["finish", "dribble", "pass"].includes(choice.effect)) successChance += state.storyTraits.weakFoot * 0.012;
-  if (match.highlight.id && match.highlight.id.includes("free-kick")) successChance += state.storyTraits.setPieceSkill * 0.018;
-  if (match.highlight.id && match.highlight.id.includes("penalty")) successChance += state.storyTraits.divingSkill * 0.012;
+  if (scenarioId.includes("free-kick")) successChance += state.storyTraits.setPieceSkill * 0.018;
+  if (scenarioId.includes("penalty")) successChance += state.storyTraits.divingSkill * 0.012;
   successChance += state.storyTraits.refereeRespect * 0.004;
   if (state.storyTraits.tacticalFit > 0) successChance += state.storyTraits.tacticalFit * 0.004;
   if (state.start === "broken-captain") {
     if (choice.effect === "pass") successChance += (state.storyTraits.gameVision + state.storyTraits.passIQ) / 4000;
     if (["finish", "hold"].includes(choice.effect)) successChance += state.storyTraits.composure / 2500;
-    if (match.highlight.id && match.highlight.id.includes("free-kick")) successChance += state.storyTraits.setPieceIQ / 2500;
+    if (scenarioId.includes("free-kick")) successChance += state.storyTraits.setPieceIQ / 2500;
   }
   if (state.start === "lower-league-warrior" && (match.derby || match.scoreFor < match.scoreAgainst) &&
       ["tackle", "block", "dribble"].includes(choice.effect)) successChance += 0.06;
@@ -5449,14 +5592,27 @@ function criticalMinuteWeight(minute, startingEnergy, mentality) {
 function createCriticalMomentSchedule(count, startingEnergy, mentality, afterMinute = 0) {
   const occupied = new Set();
   const moments = [];
-  for (let index = 0; index < count; index++) {
+  const startMinute = Math.max(1, Math.floor(afterMinute) + 1);
+  const availableMinutes = Math.max(0, 91 - startMinute);
+  const scheduledCount = Math.min(availableMinutes, Math.max(0, Math.floor(Number(count) || 0)));
+  for (let index = 0; index < scheduledCount; index++) {
+    const bucketStart = startMinute + Math.floor(index * availableMinutes / scheduledCount);
+    const bucketEnd = startMinute + Math.floor((index + 1) * availableMinutes / scheduledCount) - 1;
     let totalWeight = 0;
     const candidates = [];
-    for (let minute = Math.max(1, Math.floor(afterMinute) + 1); minute <= 90; minute++) {
+    for (let minute = bucketStart; minute <= Math.max(bucketStart, bucketEnd); minute++) {
       if (occupied.has(minute)) continue;
       const weight = criticalMinuteWeight(minute, startingEnergy, mentality);
       candidates.push({ minute, weight });
       totalWeight += weight;
+    }
+    if (!candidates.length) {
+      for (let minute = startMinute; minute <= 90; minute++) {
+        if (occupied.has(minute)) continue;
+        const weight = criticalMinuteWeight(minute, startingEnergy, mentality);
+        candidates.push({ minute, weight });
+        totalWeight += weight;
+      }
     }
     if (!candidates.length) break;
     let draw = gameRandom() * totalWeight;
@@ -5476,12 +5632,120 @@ function createCriticalMomentSchedule(count, startingEnergy, mentality, afterMin
 function createCriticalMomentSecondOffsets(moments) {
   return moments.map(minute => minute >= 90 ? 0 : randomInt(1, 59));
 }
-function criticalMomentCount(maximum, energy, mentality) {
-  let count = randomInt(2, maximum);
-  if (mentality === "attack" && gameRandom() < 0.45) count++;
-  if (mentality === "defend" && gameRandom() < 0.4) count--;
-  if (energy < 35 && count > 1 && gameRandom() < 0.5) count--;
-  return clamp(count, 1, maximum);
+function criticalMomentInputs(match, energy, mentality) {
+  const ownDetails = CLUB_DETAILS_BY_NAME[teamBaseName(currentClub())];
+  const opponentDetails = CLUB_DETAILS_BY_NAME[teamBaseName(match.opponent)];
+  const role = state.position === "Kaleci" ? "Kaleci" : POSITION_ROLES[state.position] || "Hücum";
+  const relevantSkill = role === "Defans" ? state.stats.resilience :
+    role === "Orta saha" || role === "Kaleci" ? state.stats.mental : state.stats.speed;
+  return {
+    teamStrength: getTeamStrength(currentClub(), ownDetails?.tier ?? state.proTier ?? 2),
+    opponentStrength: getTeamStrength(match.opponent, opponentDetails?.tier ?? state.proTier ?? 2),
+    playerAbility: state.stats.skill * 0.5 + relevantSkill * 0.3 + state.stats.form * 0.2,
+    energy,
+    projectedGoals: (Number(match.teamScoreFor) || 0) + (Number(match.teamScoreAgainst) || 0),
+    mentality,
+    minutesAvailable: Math.max(0, 90 - (Number(match.minute) || 0))
+  };
+}
+function criticalMomentCount(match, energy, mentality) {
+  return LeagueSimulation.sampleCriticalMomentCount(criticalMomentInputs(match, energy, mentality), gameRandom);
+}
+function expectedCriticalMomentCount(match, energy, mentality) {
+  return LeagueSimulation.expectedCriticalMomentCount(criticalMomentInputs(match, energy, mentality));
+}
+function teammateInteractionInputs(match, energy, mentality) {
+  return {
+    role: match.playerRole,
+    playerPassing: match.playerPassing,
+    playerVision: match.playerVision,
+    playerDribbling: match.playerDribbling,
+    playerShooting: match.playerShooting,
+    playerDefense: match.playerDefense,
+    playerPhysical: match.playerPhysical,
+    playerEnergy: energy,
+    playerFatigue: state.stats.fatigue,
+    playerForm: state.stats.form,
+    playerRating: match.playerRating,
+    teamChemistry: match.teamChemistry,
+    teammateBond: match.teammateBond,
+    coachTrust: state.coachTrust,
+    scoreDifference: match.scoreFor - match.scoreAgainst,
+    minutesAvailable: Math.max(0, 90 - (Number(match.minute) || 0)),
+    opponentStrength: match.opponentStrength,
+    opponentDefense: match.opponentDefense,
+    opponentTactic: match.opponentTactic,
+    teamTactic: match.teamTactic,
+    mentality,
+    previousDecisions: match.decisionHistory
+  };
+}
+function expectedTeammateInteractionCount(match, energy, mentality) {
+  return MatchData.expectedTeammateInteractionCount(teammateInteractionInputs(match, energy, mentality));
+}
+function teammateInteractionMomentCount(match, energy, mentality) {
+  return MatchData.sampleTeammateInteractionCount(teammateInteractionInputs(match, energy, mentality), gameRandom);
+}
+function createMatchMomentTypes(totalCount, interactionCount) {
+  const types = Array(Math.max(0, totalCount)).fill("critical");
+  const available = types.map((_, index) => index);
+  const count = Math.min(types.length, Math.max(0, Math.floor(Number(interactionCount) || 0)));
+  for (let index = 0; index < count; index++) {
+    const selected = randomInt(index, available.length - 1);
+    [available[index], available[selected]] = [available[selected], available[index]];
+    types[available[index]] = "teammate";
+  }
+  return types;
+}
+function selectInteractionTeammate(match) {
+  const teammates = Array.isArray(state.teammates) ? state.teammates.filter(item => item && item.name) : [];
+  if (!teammates.length) return;
+  const weights = teammates.map(teammate => {
+    const history = match.teammateInteractionStats?.[teammate.name] || {};
+    return Math.max(5, (Number(teammate.bond) || 55) +
+      (Number(history.completed) || 0) * 8 - (Number(history.ignored) || 0) * 5);
+  });
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let draw = gameRandom() * total;
+  let selectedIndex = weights.findIndex(weight => (draw -= weight) < 0);
+  if (selectedIndex < 0) selectedIndex = teammates.length - 1;
+  const teammate = teammates[selectedIndex];
+  match.teammateName = teammate.name;
+  match.teammatePosition = teammate.position || "Forvet";
+  match.teammateBond = Number(teammate.bond) || 55;
+}
+function recordTeammateInteraction(match, choice, successful) {
+  if (match.highlight?.eventType !== "teammate" || match.highlight.isChained) return null;
+  const name = match.teammateName || "Takım arkadaşın";
+  const savedInteraction = match.teammateInteractionStats[name] || {};
+  const interaction = {
+    requests: Number(savedInteraction.requests) || 0,
+    completed: Number(savedInteraction.completed) || 0,
+    attempted: Number(savedInteraction.attempted) || 0,
+    ignored: Number(savedInteraction.ignored) || 0
+  };
+  match.teammateInteractionStats[name] = interaction;
+  interaction.requests++;
+  const response = choice.teammateResponse ||
+    (choice.effect === "pass" ? successful ? "responded" : "attempted" : "ignored");
+  const teammate = state.teammates?.find(item => item.name === name);
+  if (response === "ignored") {
+    interaction.ignored++;
+    match.teamChemistry = clamp((Number(match.teamChemistry) || 55) - 1);
+    state.stats.chem = clamp(state.stats.chem - 1);
+    if (teammate) teammate.bond = clamp((Number(teammate.bond) || 55) - 2);
+  } else if (response === "attempted") {
+    interaction.attempted = (Number(interaction.attempted) || 0) + 1;
+    match.teamChemistry = clamp((Number(match.teamChemistry) || 55) - 0.25);
+    if (teammate) teammate.bond = clamp((Number(teammate.bond) || 55) - 0.5);
+  } else {
+    interaction.completed++;
+    match.teamChemistry = clamp((Number(match.teamChemistry) || 55) + 1);
+    state.stats.chem = clamp(state.stats.chem + 1);
+    if (teammate) teammate.bond = clamp((Number(teammate.bond) || 55) + 2);
+  }
+  match.teammateBond = teammate ? Number(teammate.bond) : match.teammateBond;
+  return response;
 }
 function showNextMatchMoment() {
   const match = state.match;
@@ -5499,7 +5763,11 @@ function showNextMatchMoment() {
   match.minute = minute;
   match.second = second;
   match.clockSeconds = minute * 60 + second;
+  match.currentMomentType = match.momentTypes?.[match.momentIndex] === "teammate" ? "teammate" : "critical";
   applyTeamGoalsThroughMinute(match, minute);
+  match.playerEnergy = state.stats.energy;
+  if (match.currentMomentType === "teammate") selectInteractionTeammate(match);
+  match.lastDecisionResult = null;
   match.highlight = buildHighlight(minute, state.stats.energy, match.mentality);
 }
 function configureMatchDecisionMoments(match) {
@@ -5507,7 +5775,19 @@ function configureMatchDecisionMoments(match) {
   match.decisionMomentIndices = match.playMode === "simulate"
     ? []
     : match.playMode === "critical"
-      ? allMoments.filter(index => index % 2 === 0).slice(0, 3)
+      ? (() => {
+        const spread = (indices, limit) => {
+          if (indices.length <= limit) return indices;
+          if (limit === 1) return [indices[Math.floor(indices.length / 2)]];
+          return Array.from({ length: limit }, (_, index) =>
+            indices[Math.round(index * (indices.length - 1) / (limit - 1))]
+          );
+        };
+        const remainingIndices = allMoments.filter(index => index >= match.momentIndex);
+        const teammateIndices = remainingIndices.filter(index => match.momentTypes?.[index] === "teammate");
+        const criticalIndices = remainingIndices.filter(index => match.momentTypes?.[index] !== "teammate");
+        return [...spread(criticalIndices, 3), ...spread(teammateIndices, 5)].sort((a, b) => a - b);
+      })()
       : allMoments;
 }
 function shouldAutoResolveMatchMoment(match) {
@@ -5680,28 +5960,80 @@ function determineMatchAward(match) {
 }
 function buildHighlight(minute, energy, mentality) {
   const role = state.position === "Kaleci" ? "Kaleci" : POSITION_ROLES[state.position];
-  const roleScenarios = MATCH_SCENARIOS[role] || MATCH_SCENARIOS["Hücum"];
+  const allRoleScenarios = MATCH_SCENARIOS[role] || MATCH_SCENARIOS["Hücum"];
   const match = state.match;
+  const isTeammateMoment = match.currentMomentType === "teammate";
+  const roleScenarios = allRoleScenarios.filter(scenario => Boolean(scenario.teamInteraction) === isTeammateMoment);
+  if (match.pendingChain && Array.isArray(match.pendingChain.choices)) {
+    const chainedScenario = match.pendingChain;
+    match.pendingChain = null;
+    return {
+      ...chainedScenario,
+      minute,
+      isChained: true,
+      chainDepth: chainedScenario.chainDepth || 1,
+      eventType: isTeammateMoment || chainedScenario.teamInteraction ? "teammate" : "critical",
+      title: `${match.derby ? "Derbi tansiyonu · " : ""}${formatMatchScenario({ description: chainedScenario.title }, minute)}`,
+      description: formatMatchScenario(chainedScenario, minute),
+      choices: MatchData.contextualMatchChoices(chainedScenario.choices, match, role)
+    };
+  }
+  match.pendingChain = null;
+  if (isTeammateMoment) {
+    const scenario = drawMatchScenario(roleScenarios);
+    const scenarioTitle = formatMatchScenario({ description: scenario.title }, minute);
+    return {
+      ...scenario,
+      minute,
+      eventType: "teammate",
+      title: `${match.derby ? "Derbi tansiyonu · " : ""}${scenarioTitle}`,
+      description: `${match.derby ? "Takım arkadaşlarınla iletişim kurup doğru koşuyu zamanla. " : ""}${formatMatchScenario(scenario, minute)}`,
+      choices: MatchData.contextualMatchChoices(scenario.choices, match, role)
+    };
+  }
   if (energy <= 40) {
     const scenario = drawMatchScenario(LOW_ENERGY_SCENARIOS, roleScenarios);
     const scenarioTitle = formatMatchScenario({ description: scenario.title }, minute);
-    return { ...scenario, minute, title: `${match.derby ? "Derbi tansiyonu · " : ""}Yorgunluk · ${scenarioTitle}`, description: `${match.derby ? "Tribünler ve rakip baskısı gerildi. " : ""}${formatMatchScenario(scenario, minute)}` };
+    return {
+      ...scenario,
+      minute,
+      eventType: "critical",
+      title: `${match.derby ? "Derbi tansiyonu · " : ""}Yorgunluk · ${scenarioTitle}`,
+      description: `${match.derby ? "Tribünler ve rakip baskısı gerildi. " : ""}${formatMatchScenario(scenario, minute)}`,
+      choices: MatchData.contextualMatchChoices(scenario.choices, match, role)
+    };
   }
   const scenario = drawMatchScenario(roleScenarios);
   const scenarioTitle = formatMatchScenario({ description: scenario.title }, minute);
   const title = energy >= 75 ? `Enerji yüksek · ${scenarioTitle}` : scenarioTitle;
-  return { id: scenario.id, minute, title: match.derby ? `Derbi tansiyonu · ${title}` : title, description: `${match.derby ? "Derbi atmosferinde yüksek tempo ve itiraz riski artıyor. " : ""}${formatMatchScenario(scenario, minute)}`, choices: scenario.choices };
+  return {
+    id: scenario.id,
+    sourceId: scenario.sourceId || scenario.id,
+    minute,
+    eventType: "critical",
+    title: match.derby ? `Derbi tansiyonu · ${title}` : title,
+    description: `${match.derby ? "Derbi atmosferinde yüksek tempo ve itiraz riski artıyor. " : ""}${formatMatchScenario(scenario, minute)}`,
+    choices: MatchData.contextualMatchChoices(scenario.choices, match, role)
+  };
 }
 function formatMatchScenario(scenario, minute) {
   const match = state.match;
+  const teamGap = (Number(match.teamStrength) || 60) - (Number(match.opponentStrength) || 60);
+  const challenge = teamGap >= 12 ? "yönetilebilir" : teamGap <= -12 ? "yüksek" : "dengeli";
   const values = {
     minute,
     opponent: teamLabel(match.opponent),
     score: `${match.scoreFor}-${match.scoreAgainst}`,
     scoreFor: match.scoreFor,
-    scoreAgainst: match.scoreAgainst
+    scoreAgainst: match.scoreAgainst,
+    teammate: match.teammateName || "Takım arkadaşın",
+    opponentPosition: match.opponentPosition || "savunmacı",
+    teammatePosition: match.teammatePosition || "Forvet",
+    player: state.player.name,
+    challenge,
+    teamChemistry: Math.round(Number(match.teamChemistry) || 0)
   };
-  const templatePattern = /\{(minute|opponent|score|scoreFor|scoreAgainst)\}/g;
+  const templatePattern = /\{(minute|opponent|score|scoreFor|scoreAgainst|teammate|teammatePosition|opponentPosition|player|challenge|teamChemistry)\}/g;
   const hasTemplate = templatePattern.test(scenario.description);
   templatePattern.lastIndex = 0;
   const description = scenario.description.replace(templatePattern, (_, key) => String(values[key]));
@@ -5712,12 +6044,38 @@ function drawMatchScenario(scenarios, fallbackScenarios = []) {
   const used = state.match && Array.isArray(state.match.usedHighlightIds) ? state.match.usedHighlightIds : [];
   const combined = [...scenarios, ...fallbackScenarios].filter((scenario, index, all) =>
     all.findIndex(candidate => candidate.id === scenario.id) === index);
-  const eligible = combined.filter(scenario => !scenario.condition || scenario.condition(state.match));
+  const eligible = combined.filter(scenario => !scenario.condition || scenario.condition(state.match, state));
   const candidates = eligible.length ? eligible : combined.filter(scenario => !scenario.condition);
   const unused = (candidates.length ? candidates : combined).filter(scenario => !used.includes(scenario.id));
+  const recentSemanticIds = (state.match?.decisionHistory || []).slice(-2).map(item => item.scenarioId);
+  const diverse = unused.filter(scenario =>
+    !recent.includes(scenario.id) && !recentSemanticIds.includes(scenario.sourceId || scenario.id)
+  );
   const available = unused.filter(scenario => !recent.includes(scenario.id));
-  const pool = available.length ? available : unused.length ? unused : candidates.length ? candidates : combined;
-  const scenario = pool[randomInt(0, pool.length - 1)];
+  const pool = diverse.length ? diverse : available.length ? available : unused.length ? unused : candidates.length ? candidates : combined;
+  const weights = pool.map(scenario => {
+    const contextualWeight = typeof scenario.weight === "function"
+      ? Number(scenario.weight(state.match, state))
+      : Number(scenario.weight);
+    const sourceId = scenario.sourceId || scenario.id;
+    let dynamicWeight = Number.isFinite(contextualWeight) ? Math.max(0.1, contextualWeight) : 1;
+    const attackingEvent = /forward|midfield|counter|cross|box|shot|attack|teammate/.test(sourceId);
+    const defendingEvent = /defender|keeper|save|block|marking|tackle/.test(sourceId);
+    if (state.mentality === "attack" && attackingEvent) dynamicWeight *= 1.15;
+    if (state.mentality === "defend" && defendingEvent) dynamicWeight *= 1.15;
+    if ((Number(state.match.teamStrength) || 60) < (Number(state.match.opponentStrength) || 60) && defendingEvent) dynamicWeight *= 1.12;
+    if ((Number(state.match.playerRating) || 0) >= 75 && attackingEvent) dynamicWeight *= 1.1;
+    if ((Number(state.stats.form) || 0) >= 80 && attackingEvent) dynamicWeight *= 1.08;
+    if ((Number(state.stats.energy) || 0) < 35 && /support|hold|low-energy|defend/.test(sourceId)) dynamicWeight *= 1.15;
+    if ((Number(state.coachTrust) || 0) < 40 && /safe|support|hold|defend/.test(sourceId)) dynamicWeight *= 1.1;
+    if (state.match.opponentPosition === "Hücum" && defendingEvent) dynamicWeight *= 1.08;
+    return dynamicWeight;
+  });
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = gameRandom() * totalWeight;
+  let selectedIndex = weights.findIndex(weight => (roll -= weight) < 0);
+  if (selectedIndex < 0) selectedIndex = pool.length - 1;
+  const scenario = pool[selectedIndex];
   if (state.match) state.match.usedHighlightIds = [...used, scenario.id];
   state.recentHighlightIds = [...recent, scenario.id].slice(-MAX_RECENT_HIGHLIGHTS);
   return scenario;
@@ -5807,6 +6165,31 @@ function resolveHighlight(index) {
   const captainHighTempo = state.start === "broken-captain" &&
     (match.highlight.minute >= 70 || choice.effect === "tackle");
   const effect = choice.effect;
+  const scenarioId = matchScenarioId(match.highlight);
+  const role = state.position === "Kaleci" ? "Kaleci" : POSITION_ROLES[state.position] || "Hücum";
+  if (scenarioId === "defender-injury-warning") {
+    match.injuryRisk = clamp((Number(match.injuryRisk) || 0) + 0.04 + (Number(choice.injuryRiskDelta) || 0), 0, 0.18);
+  }
+  if (choice.teamReaction) {
+    const teammate = state.teammates?.find(item => item.name === match.teammateName) || state.teammates?.[0];
+    if (choice.teamReaction === "support") {
+      if (teammate) teammate.bond = clamp((Number(teammate.bond) || 55) + 2);
+      state.stats.chem = clamp(state.stats.chem + 1);
+      state.stats.morale = clamp(state.stats.morale + 1);
+    } else if (choice.teamReaction === "criticize") {
+      if (teammate) teammate.bond = clamp((Number(teammate.bond) || 55) - 2);
+      state.stats.chem = clamp(state.stats.chem - 1);
+      state.stats.stress = clamp(state.stats.stress + 1);
+    }
+  }
+  if (effect === "pass") {
+    match.teamChemistry = clamp((Number(match.teamChemistry) || 55) + (success ? 1 : -1));
+  }
+  const shotEffect = ["power", "panenka", "finish"].includes(effect);
+  if (effect === "pass") incrementMatchStat(match, "passesAttempted");
+  if (shotEffect) incrementMatchStat(match, "shots");
+  if (effect === "dribble") incrementMatchStat(match, "dribblesAttempted");
+  if (effect === "tackle") incrementMatchStat(match, "tacklesAttempted");
   if (["dribble", "power", "panenka", "tackle"].includes(effect)) {
     match.riskChoices = (match.riskChoices || 0) + 1;
   }
@@ -5821,7 +6204,7 @@ function resolveHighlight(index) {
   const goalsBefore = match.goals;
   const scoreForBefore = match.scoreFor;
   const scoreAgainstBefore = match.scoreAgainst;
-  if (match.highlight.id === "midfield-referee" && !match.midfieldRefereeCardApplied) {
+  if (scenarioId === "midfield-referee" && !match.midfieldRefereeCardApplied) {
     match.midfieldRefereeCardApplied = true;
     registerYellowCard(match, match.highlight.minute, "Hakem itirazı");
   }
@@ -5846,24 +6229,41 @@ function resolveHighlight(index) {
     return;
   }
   if (success) {
+    if (effect === "tackle") incrementMatchStat(match, "tackles");
+    if (effect === "block") {
+      incrementMatchStat(match, "blocks");
+      incrementMatchStat(match, "interceptions");
+    }
+    if (state.position === "Kaleci" && ["save", "sweep"].includes(effect)) incrementMatchStat(match, "saves");
     if (captainHighTempo) {
       state.storyTraits.injuryConfidence = clamp((state.storyTraits.injuryConfidence || 0) + 1, -5, 5);
       state.stats.mental = clamp(state.stats.mental + 1);
     }
-    const shotEffect = ["power", "panenka", "finish", "dribble"].includes(effect);
-    if (shotEffect && match.teamScoreFor > 0 && gameRandom() < criticalScoringChance(effect)) {
+    if (shotEffect) {
       const minute = match.highlight.minute;
-      if (match.scoreFor < 6 && match.goals < 6 && !match.goalMinutes.includes(minute)) {
+      const canScore = match.teamScoreFor > 0 && match.scoreFor < 6 &&
+        match.goals < 6 && !match.goalMinutes.includes(minute);
+      if (canScore && gameRandom() < criticalScoringChance(effect) &&
+          replaceScheduledTeamGoalWithPlayerGoal(match, minute)) {
         match.goals++;
         match.goalMinutes.push(minute);
+        incrementMatchStat(match, "shotsOnTarget");
         playMatchCue("goal");
-        match.log.unshift({ text: `${eventTime} ${effect === "panenka" ? "Panenka!" : effect === "dribble" ? "Çalımla gol!" : "Gol!"}`, value: "+0,6 reyting" });
+        match.log.unshift({ text: `${eventTime} ${effect === "panenka" ? "Panenka! " : ""}${state.player.name} golü buldu`, value: `Takım golü · ${match.scoreFor}-${match.scoreAgainst}` });
         match.lastDecisionResult = effect === "panenka" ? "Panenka — GOOOOL!" : "Gol!";
+      } else {
+        const onTarget = gameRandom() < 0.45;
+        if (onTarget) incrementMatchStat(match, "shotsOnTarget");
+        const result = onTarget ? "Kaleci şutu kurtardı" : "Şut auta gitti";
+        match.log.unshift({ text: `${eventTime} ${result}`, value: "Gol olmadı" });
+        match.lastDecisionResult = result;
       }
     } else if (effect === "pass") {
+      incrementMatchStat(match, "passesCompleted");
       const minute = match.highlight.minute;
       if (match.teamScoreFor > 0 && match.scoreFor < 6 && match.assists < 6 && gameRandom() < criticalScoringChance(effect) && !match.assistMinutes.includes(minute)) {
         match.assists++;
+        incrementMatchStat(match, "keyPasses");
         match.assistMinutes.push(minute);
         match.log.unshift({ text: `${eventTime} Asist`, value: "+0,3 asist · takım golü" });
         match.lastDecisionResult = "Asist!";
@@ -5871,25 +6271,32 @@ function resolveHighlight(index) {
         match.log.unshift({ text: `${eventTime} Pas arkadaşına ulaştı ancak gol çıkmadı`, value: "Asist olmadı" });
         match.lastDecisionResult = "Pas ulaştı";
       }
-    } else if (shotEffect) {
-      match.log.unshift({ text: `${eventTime} Şut kalecide kaldı veya auta gitti`, value: "Gol olmadı" });
-      match.lastDecisionResult = "Kaleci kurtardı";
+    } else if (effect === "dribble") {
+      incrementMatchStat(match, "dribblesCompleted");
+      const dribbleOutcomes = [
+        "Rakibi geçtin, önünde boş alan açıldı",
+        "Savunmacıyı eksilttin, takım arkadaşın koşuya başladı",
+        "Çalımın tuttu; ceza alanına yaklaşma fırsatı buldun",
+        "İlk rakibi geçtin, ikinci savunmacı üzerine geliyor"
+      ];
+      const outcome = dribbleOutcomes[randomInt(0, dribbleOutcomes.length - 1)];
+      match.log.unshift({ text: `${eventTime} ${outcome}`, value: "Çalım başarılı" });
+      match.lastDecisionResult = outcome;
     } else if (effect === "hold") {
       match.log.unshift({ text: `${eventTime} Oyun soğutuldu`, value: "Topa sahip olma" });
-    } else if (match.highlight && ["keeper-penalty", "keeper-last-save", "keeper-rebound", "keeper-corner-rebound", "defender-goalline"].includes(match.highlight.id)) {
+    } else if (match.highlight && ["keeper-penalty", "keeper-last-save", "keeper-rebound", "keeper-corner-rebound", "defender-goalline"].includes(scenarioId)) {
       match.lastDecisionResult = "Kaleci çizgiyi kurtardı";
-      if (state.position === "Kaleci" || ["keeper-penalty", "keeper-last-save", "keeper-rebound", "keeper-corner-rebound"].includes(match.highlight.id)) match.saves = (match.saves || 0) + 1;
-      if (match.highlight.id === "keeper-penalty") match.penaltiesSaved = (match.penaltiesSaved || 0) + 1;
-      if (match.highlight.id === "defender-goalline") match.tackles = (match.tackles || 0) + 1;
+      if (state.position !== "Kaleci" && ["keeper-penalty", "keeper-last-save", "keeper-rebound", "keeper-corner-rebound"].includes(scenarioId)) incrementMatchStat(match, "saves");
+      if (scenarioId === "keeper-penalty") match.penaltiesSaved = (match.penaltiesSaved || 0) + 1;
       match.log.unshift({ text: `${eventTime} Kritik çizgi kurtarışı`, value: "Tehlike önlendi" });
     } else {
       match.log.unshift({ text: `${eventTime} Savunma başarılı`, value: "Şut engellendi" });
-      if (["Sağ Bek", "Sol Bek", "Stoper", "Sağ Kanat Bek", "Sol Kanat Bek"].includes(state.position)) {
-        match.tackles = (match.tackles || 0) + 1;
-      }
     }
     state.stats.morale = clamp(state.stats.morale + 2);
   } else {
+    if (effect === "pass") incrementMatchStat(match, "passesFailed");
+    if (effect === "dribble") incrementMatchStat(match, "dribblesFailed");
+    if (effect === "tackle") incrementMatchStat(match, "tacklesFailed");
     if (captainHighTempo) {
       state.storyTraits.injuryConfidence = clamp((state.storyTraits.injuryConfidence || 0) - 1, -5, 5);
       state.stats.stress = clamp(state.stats.stress + 1);
@@ -5909,12 +6316,12 @@ function resolveHighlight(index) {
       }
     }
     else if (effect === "hold") match.log.unshift({ text: `${eventTime} Top kaybı`, value: "Rakip baskısı" });
-    else if (match.highlight && match.highlight.id === "keeper-penalty") {
+    else if (match.highlight && scenarioId === "keeper-penalty") {
       match.scoreAgainst++;
       match.lastDecisionResult = "Gol!";
       match.log.unshift({ text: `${eventTime} Rakip penaltıyı gole çevirdi`, value: "Kaleci kurtaramadı" });
     }
-    else if (match.highlight && ["keeper-last-save", "keeper-rebound", "keeper-corner-rebound"].includes(match.highlight.id)) {
+    else if (match.highlight && ["keeper-last-save", "keeper-rebound", "keeper-corner-rebound"].includes(scenarioId)) {
       const saveMiss = 0.68;
       if (gameRandom() < saveMiss) {
         match.scoreAgainst++;
@@ -5925,7 +6332,7 @@ function resolveHighlight(index) {
         match.log.unshift({ text: `${eventTime} Kritik kurtarış`, value: "Çizgide kaldı" });
       }
     }
-    else if (match.highlight && match.highlight.id === "defender-goalline") {
+    else if (match.highlight && scenarioId === "defender-goalline") {
       match.scoreAgainst++;
       match.lastDecisionResult = "Gol!";
       match.log.unshift({ text: `${eventTime} Top çizgiden geçti`, value: "Gol kaçırıldı" });
@@ -5933,7 +6340,17 @@ function resolveHighlight(index) {
     else if (gameRandom() < criticalConcessionChance(defensiveEffect)) {
       match.scoreAgainst++;
       match.log.unshift({ text: `${eventTime} Rakip golü buldu`, value: "Savunma baskısı" });
-    }     else if (effect === "dribble") match.log.unshift({ text: `${eventTime} Çalım denemen başarısız oldu; rakip topu kazandı`, value: "Rakip atağı önlendi" });
+    }     else if (effect === "dribble") {
+      const turnoverOutcomes = [
+        "Çalım denemen başarısız oldu; rakip topu kazandı",
+        "Rakip ayağını uzattı ve topu senden aldı",
+        "İkinci savunmacı araya girdi, top rakipte kaldı",
+        "Topu fazla açtın; rakip kontra için dönüyor"
+      ];
+      const outcome = turnoverOutcomes[randomInt(0, turnoverOutcomes.length - 1)];
+      match.lastDecisionResult = outcome;
+      match.log.unshift({ text: `${eventTime} ${outcome}`, value: "Rakip atağı önlendi" });
+    }
     else match.log.unshift({ text: `${eventTime} Rakip atağında şut savuşturuldu`, value: "Gol olmadı" });
     state.stats.stress = clamp(state.stats.stress + (match.derby ? 5 : 3));
   }
@@ -5946,13 +6363,48 @@ function resolveHighlight(index) {
   const decisionTrustChange = goalScored ? (effect === "pass" ? 3 : 2) :
     success ? (effect === "pass" ? 2 : 1) : (effect === "pass" ? -2 : -1);
   adjustMatchCoachTrust(match, decisionTrustChange);
+  const wasTeammateInteraction = match.highlight.eventType === "teammate";
+  const teammateResponse = recordTeammateInteraction(match, choice, success);
   normalizeMatchStatistics(match);
   if (state.returnFear) state.stats.mental = clamp(state.stats.mental + 1);
   recordDecision("Maç", match.highlight.title, choice.title, teamLabel(match.opponent), match.lastDecisionResult);
   const resolvedMinute = match.highlight.minute;
+  const wasChained = Boolean(match.highlight.isChained);
+  match.decisionHistory = Array.isArray(match.decisionHistory) ? match.decisionHistory : [];
+  match.decisionHistory.push({
+    scenarioId,
+    effect,
+    success,
+    passType: choice.passType || null,
+    teammateResponse,
+    result: match.lastDecisionResult || (success ? "Başarılı karar" : "Başarısız karar"),
+    minute: resolvedMinute
+  });
+  match.decisionHistory = match.decisionHistory.slice(-8);
+  match.pendingChain = MatchData.createMatchFollowUp(effect, success, role, {
+    scenarioId,
+    chainDepth: Number(match.highlight.chainDepth) || 0,
+    result: match.lastDecisionResult || "",
+    goalScored,
+    teammateInteraction: wasTeammateInteraction,
+    teammateResponse,
+    passType: choice.passType,
+    teamChemistry: Number(match.teamChemistry) || 0,
+    teammateName: match.teammateName || "Takım arkadaşın",
+    minute: resolvedMinute,
+    scoreFor: match.scoreFor,
+    scoreAgainst: match.scoreAgainst
+  });
   match.highlight = null;
   match.lastEventMinute = resolvedMinute;
-  match.momentIndex++;
+  if (!wasChained) match.momentIndex++;
+  if (match.pendingChain) {
+    match.minute = resolvedMinute;
+    match.highlight = buildHighlight(resolvedMinute, state.stats.energy, match.mentality);
+    if (match.playMode === "simulate") resolveHighlight(bestSimulatedChoiceIndex(match));
+    else render();
+    return;
+  }
   if (match.momentIndex < match.moments.length) {
     continueMatchTimeline();
     return;
@@ -6066,7 +6518,8 @@ function finishMatch() {
   const supportRatingBonus = equippedSupportBonus() * 0.005;
   const mentalityRating = (match.mentality === "attack" ? 0.08 : match.mentality === "defend" ? 0.04 : match.mentality === "controlled" ? 0.03 : 0) +
     (match.derby && state.activePerk === "pressure" ? 0.15 : 0);
-  match.rating = Math.max(4.5, Math.min(10, 6.2 + positionModifier + resultModifier - fatigueModifier + minutesRatingModifier + formModifier + equipmentBonus + supportRatingBonus + mentalityRating + gameRandom() * 0.55 + match.goals * 0.6 + match.assists * 0.3));
+  const actionRatingModifier = LeagueSimulation.matchActionRatingModifier(match, state.position);
+  match.rating = Math.max(4.5, Math.min(10, 6.2 + positionModifier + resultModifier - fatigueModifier + minutesRatingModifier + formModifier + equipmentBonus + supportRatingBonus + mentalityRating + actionRatingModifier + gameRandom() * 0.55 + match.goals * 0.6 + match.assists * 0.3));
   match.rating = Number(match.rating.toFixed(1));
   match.award = determineMatchAward(match);
   state.matchAwards = Array.isArray(state.matchAwards) ? state.matchAwards : [];
@@ -6081,6 +6534,7 @@ function finishMatch() {
   });
   state.matchAwards = state.matchAwards.slice(0, 100);
   match.phase = "final";
+  if (!state.injury && Number(match.injuryRisk) > 0 && gameRandom() < match.injuryRisk) applyInjury(true);
   evaluateCareerBreakpoints();
   match.highlight = null;
   state.matches++;
@@ -6089,6 +6543,8 @@ function finishMatch() {
   if (state.matches >= 100) unlockAchievement("hundred-matches");
   if (match.goals > 0) unlockAchievement("first-goal");
   if (match.derby && match.goals >= 3) unlockAchievement("derby-hattrick");
+  const won = match.scoreFor > match.scoreAgainst;
+  state.lastResult = `${match.scoreFor}–${match.scoreAgainst} · ${won ? "Galibiyet" : match.scoreFor === match.scoreAgainst ? "Beraberlik" : "Mağlubiyet"}`;
   if (state.careerRival) {
     const rivalMatchChance = gameRandom();
     const rivalGoals = rivalMatchChance < 0.18 ? 2 : rivalMatchChance < 0.58 ? 1 : 0;
@@ -6130,13 +6586,11 @@ function finishMatch() {
   state.stageRatingTotal += match.rating;
   state.lastRating = match.rating;
   state.matchPlayed = false;
-  const won = match.scoreFor > match.scoreAgainst;
   if (Array.isArray(state.teammates)) {
     state.teammates.forEach((teammate, index) => {
       teammate.bond = clamp((Number(teammate.bond) || 55) + (won ? 2 : -1) + (match.rating >= 8 ? 1 : index === 0 ? -1 : 0), 0, 100);
     });
   }
-  state.lastResult = `${match.scoreFor}–${match.scoreAgainst} · ${won ? "Galibiyet" : match.scoreFor === match.scoreAgainst ? "Beraberlik" : "Mağlubiyet"}`;
   match.outcome = state.lastResult;
   const oldClubKey = opponentMemoryKey(match.opponent);
   const oldClubRelationState = state.oldClubRelations?.[oldClubKey];
@@ -6513,17 +6967,35 @@ function setMentality(mentality) {
     match.log.unshift({ text: `${match.minute}′ Taktik değişti`, value: match.tacticalReaction });
     if (mentality === "attack") state.stats.fatigue = clamp(state.stats.fatigue + 2);
     if (mentality === "defend") state.stats.stress = clamp(state.stats.stress + 1);
-    if (Array.isArray(match.moments) && match.highlight) {
+    if (Array.isArray(match.moments)) {
       const currentIndex = match.momentIndex;
-      const maxMoments = Number.isInteger(match.maxCriticalMoments) ? match.maxCriticalMoments : 5;
-      const slotsLeft = Math.max(0, maxMoments - currentIndex - 1);
-      const minutesLeft = Math.max(0, 90 - match.minute);
-      const expectedRemaining = expectedCriticalMomentCount(mentality) * minutesLeft / 90;
-      const futureCount = Math.min(slotsLeft, samplePoisson(expectedRemaining));
+      const preservedCount = Math.min(match.moments.length, currentIndex + (match.highlight ? 1 : 0));
+      const preservedMoments = match.moments.slice(0, preservedCount);
+      const preservedTypes = (match.momentTypes || []).slice(0, preservedCount);
+      const preservedOffsets = (match.momentSecondOffsets || []).slice(0, preservedCount);
+      const afterMinute = match.highlight ? match.highlight.minute : match.minute;
+      const futureCriticalCount = criticalMomentCount(match, state.stats.energy, mentality);
+      const futureInteractionCount = teammateInteractionMomentCount(match, state.stats.energy, mentality);
+      const futureMoments = createCriticalMomentSchedule(
+        futureCriticalCount + futureInteractionCount,
+        state.stats.energy,
+        mentality,
+        afterMinute
+      );
+      const futureTypes = createMatchMomentTypes(futureMoments.length, futureInteractionCount);
       match.moments = [
-        ...match.moments.slice(0, currentIndex + 1),
-        ...createCriticalMomentSchedule(futureCount, state.stats.energy, mentality, match.minute)
+        ...preservedMoments,
+        ...futureMoments
       ];
+      match.momentTypes = [...preservedTypes, ...futureTypes];
+      match.momentSecondOffsets = [
+        ...preservedOffsets,
+        ...createCriticalMomentSecondOffsets(futureMoments)
+      ];
+      match.criticalMomentCount = match.momentTypes.filter(type => type === "critical").length;
+      match.teamInteractionCount = match.momentTypes.filter(type => type === "teammate").length;
+      match.maxCriticalMoments = match.moments.length;
+      configureMatchDecisionMoments(match);
     }
   }
   render();

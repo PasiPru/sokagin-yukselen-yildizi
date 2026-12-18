@@ -123,6 +123,60 @@
     const safeChance = Number.isFinite(chance) ? Math.max(0, chance) : 0;
     return Math.max(0, Math.min(maximum, safeChance * (1 + boundedMomentum(momentum) * 0.0005)));
   }
+
+  function matchActionRatingModifier(match = {}, position = "") {
+    const count = key => Math.max(0, Math.min(10, Math.floor(Number(match[key]) || 0)));
+    let modifier = 0;
+    if (position === "Kaleci") {
+      modifier = count("saves") * 0.08 + count("penaltiesSaved") * 0.12 - count("scoreAgainst") * 0.04;
+    } else if (["Sağ Bek", "Sol Bek", "Stoper", "Sağ Kanat Bek", "Sol Kanat Bek"].includes(position)) {
+      modifier = count("tackles") * 0.055 + count("interceptions") * 0.045 +
+        count("blocks") * 0.035 - count("tacklesFailed") * 0.02;
+    } else if (["Ön Libero", "Merkez Orta Saha", "Ofansif Orta Saha"].includes(position)) {
+      modifier = count("passesCompleted") * 0.01 + count("keyPasses") * 0.06 +
+        count("tackles") * 0.03 + count("interceptions") * 0.035 - count("passesFailed") * 0.015;
+    } else if (["Sağ Kanat", "Sol Kanat", "Santrafor", "İkinci Forvet"].includes(position)) {
+      modifier = count("shotsOnTarget") * 0.05 + count("dribblesCompleted") * 0.04 +
+        count("keyPasses") * 0.025 - count("dribblesFailed") * 0.025;
+    }
+    return Math.max(-0.25, Math.min(0.4, modifier));
+  }
+
+  function expectedCriticalMomentCount({
+    teamStrength = 60,
+    opponentStrength = 60,
+    playerAbility = 50,
+    energy = 50,
+    projectedGoals = 2,
+    mentality = "balanced",
+    minutesAvailable = 90
+  } = {}) {
+    const ownStrength = Number.isFinite(Number(teamStrength)) ? Number(teamStrength) : 60;
+    const rivalStrength = Number.isFinite(Number(opponentStrength)) ? Number(opponentStrength) : 60;
+    const ability = Math.max(0, Math.min(100, Number(playerAbility) || 0));
+    const readiness = Math.max(0, Math.min(100, Number(energy) || 0));
+    const goals = Math.max(0, Math.min(10, Number(projectedGoals) || 0));
+    const minutes = Math.max(0, Math.min(90, Number(minutesAvailable) || 0));
+    const teamEdge = Math.max(-1.5, Math.min(1.5, (ownStrength - rivalStrength) / 20));
+    const playerEdge = (ability - 50) / 50;
+    const tacticalTempo = mentality === "attack" ? 0.4 :
+      mentality === "controlled" ? 0.12 :
+        mentality === "defend" ? -0.3 : 0;
+    const energyTempo = ((readiness - 50) / 50) * 0.3;
+    const goalTempo = Math.min(0.8, goals * 0.18);
+    const participation = 0.4 + 0.6 * (minutes / 90);
+    const expected = (3 + teamEdge * 0.75 + playerEdge * 0.65 + tacticalTempo +
+      energyTempo + goalTempo) * participation;
+    return Math.max(1, Math.min(7, expected));
+  }
+
+  function sampleCriticalMomentCount(options = {}, random = Math.random) {
+    const expected = expectedCriticalMomentCount(options);
+    const sample = Number(random());
+    const variation = (Number.isFinite(sample) ? Math.max(0, Math.min(1, sample)) : 0.5) * 2 - 1;
+    return Math.max(1, Math.min(7, Math.round(expected + variation)));
+  }
+
   function simulateEconomyBalance({ seasons = 10, startingMoney = 6000, salary = 4500, rating = 68, random = Math.random } = {}) {
     const seasonCount = Math.max(1, Math.min(20, Math.floor(Number(seasons) || 10)));
     let money = Math.max(0, Number(startingMoney) || 0);
@@ -257,6 +311,9 @@
     createGoalSchedule,
     playerScoringChance,
     playerConcessionChance,
+    matchActionRatingModifier,
+    expectedCriticalMomentCount,
+    sampleCriticalMomentCount,
     evolveMatchDynamics,
     matchDecisionModifier,
     applyMomentumToScoringChance,

@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "suy-static-";
-const CACHE_NAME = `${CACHE_PREFIX}v9`;
+const CACHE_NAME = `${CACHE_PREFIX}v14`;
 const CORE_APP_SHELL = [
   "./",
   "./index.html",
