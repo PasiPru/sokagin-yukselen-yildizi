@@ -24,6 +24,88 @@ const leagueSimulation = require("../league-simulation");
 const cupCompetition = require("../cup-competition");
 const investmentSimulation = require("../investment-simulation");
 const matchDataModule = require("../match-data");
+const playerFixtureFunctions = js.slice(
+  js.indexOf("function simulateLeagueScore("),
+  js.indexOf("function scheduleTeamGoals(")
+);
+const simulateFirstFixture = careerSeed => {
+  const context = {
+    state: {
+      careerSeed,
+      randomSeed: careerSeed,
+      season: 1,
+      week: 1,
+      proTier: 4,
+      mentality: "balanced",
+      stats: { form: 70, energy: 92, skill: 66 }
+    },
+    CLUB_DETAILS_BY_NAME: {
+      Galatasaray: { tier: 4 },
+      Trabzonspor: { tier: 4 }
+    },
+    LeagueSimulation: leagueSimulation,
+    currentClub: () => "Galatasaray",
+    currentRound: () => 1,
+    teamBaseName: name => name,
+    getTeamStrength: name => name === "Galatasaray" ? 90 : 84
+  };
+  vm.runInNewContext(`${playerFixtureFunctions}
+this.simulateFirstFixture = simulatePlayerFixture;`, context);
+  return context.simulateFirstFixture("Trabzonspor", true, {
+    home: "Galatasaray",
+    away: "Trabzonspor"
+  });
+};
+const firstCareerFixtureResults = Array.from({ length: 20 }, (_, index) =>
+  simulateFirstFixture(17001 + index * 7919)
+);
+const firstMatchScoreVariety = new Set(firstCareerFixtureResults.map(result =>
+  `${result.scoreFor}-${result.scoreAgainst}`
+)).size;
+const sameCareerFixture = simulateFirstFixture(912345);
+const repeatedSameCareerFixture = simulateFirstFixture(912345);
+const matchRatingFunctions = `${js.slice(js.indexOf("function gameRandom()"), js.indexOf("function shuffleArray("))}
+${js.slice(js.indexOf("function calculateMatchRating("), js.indexOf("function finishMatch("))}`;
+const calculateCareerMatchRating = (seed, match) => {
+  const context = {
+    state: {
+      randomSeed: seed,
+      position: "Santrafor",
+      stats: { fatigue: 0, form: 72 },
+      equipped: {},
+      activePerk: null
+    },
+    POSITION_ROLES: matchDataModule.POSITION_ROLES,
+    LeagueSimulation: leagueSimulation,
+    clamp: (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value)),
+    getItem: () => null,
+    equippedSupportBonus: () => 0
+  };
+  vm.runInNewContext(`${matchRatingFunctions}
+this.calculateRating = calculateMatchRating;`, context);
+  return context.calculateRating(match, 90);
+};
+const baselineRatingMatch = {
+  goals: 0,
+  assists: 0,
+  scoreFor: 1,
+  scoreAgainst: 0,
+  mentality: "balanced",
+  shotsOnTarget: 0,
+  dribblesCompleted: 0,
+  dribblesFailed: 0
+};
+const poorPerformanceRating = calculateCareerMatchRating(912345, baselineRatingMatch);
+const strongPerformanceRating = calculateCareerMatchRating(912345, {
+  ...baselineRatingMatch,
+  shotsOnTarget: 3,
+  dribblesCompleted: 3,
+  keyPasses: 2
+});
+const firstMatchRatings = Array.from({ length: 20 }, (_, index) =>
+  calculateCareerMatchRating(17001 + index * 7919, baselineRatingMatch)
+);
+const firstMatchRatingVariety = new Set(firstMatchRatings).size;
 const strongMatchProfile = {
   teamStrength: 95,
   opponentStrength: 65,
@@ -178,6 +260,7 @@ const teammateHighlightContext = {
     stats: { form: 60, energy: 70 },
     coachTrust: 60,
     recentHighlightIds: [],
+    recentHighlightSourceIds: [],
     match: {
       currentMomentType: "teammate",
       teammateName: "Costa",
@@ -193,12 +276,85 @@ const teammateHighlightContext = {
       playerRole: "Hücum",
       minute: 30,
       decisionHistory: [],
-      usedHighlightIds: []
+      usedHighlightIds: [],
+      usedHighlightSourceIds: []
     }
   }
 };
 vm.runInNewContext(`${highlightFunctions}\nthis.buildHighlight = buildHighlight;`, teammateHighlightContext);
 const teammateHighlight = teammateHighlightContext.buildHighlight(30, 70, "balanced");
+const teammateMatchEvents = [teammateHighlight];
+for (let index = 1; index < 14; index++) {
+  teammateMatchEvents.push(teammateHighlightContext.buildHighlight(30 + index, 70, "balanced"));
+}
+const teammateMatchEventIds = teammateMatchEvents.map(event => event.id);
+const teammateMatchSourceIds = teammateMatchEvents.map(event => event.sourceId || event.id);
+const firstMatchEventIds = [...teammateHighlightContext.state.match.usedHighlightIds];
+teammateHighlightContext.state.match = {
+  currentMomentType: "teammate",
+  teammateName: "Costa",
+  teammatePosition: "Forvet",
+  opponent: "Rakip",
+  opponentPosition: "Defans",
+  scoreFor: 0,
+  scoreAgainst: 0,
+  teamStrength: 60,
+  opponentStrength: 60,
+  teamChemistry: 60,
+  playerRating: 70,
+  playerRole: "Hücum",
+  minute: 30,
+  decisionHistory: [],
+  usedHighlightIds: [],
+  usedHighlightSourceIds: []
+};
+const nextMatchEventIds = Array.from({ length: 8 }, (_, index) =>
+  teammateHighlightContext.buildHighlight(45 + index, 70, "balanced").id
+);
+const liveNarrativeFunctions = js.slice(
+  js.indexOf("function addRareLiveMatchSurprise("),
+  js.indexOf("function updateLiveMatchDisplay(")
+);
+const liveNarrativeContext = {
+  state: {
+    player: { name: "Deneme" },
+    recentLiveCommentaryTexts: [],
+    recentLiveSurpriseCategories: []
+  },
+  gameRandom: () => 0,
+  randomInt: minimum => minimum,
+  clamp: (value, minimum = 0, maximum = 100) => Math.max(minimum, Math.min(maximum, value)),
+  formatMatchClock: () => "20:00",
+  teamLabel: name => name,
+  currentClub: () => "Takım",
+  scheduleAutoSave: () => {}
+};
+vm.runInNewContext(`${liveNarrativeFunctions}
+this.addLiveMatchCommentary = addLiveMatchCommentary;
+this.addRareLiveMatchSurprise = addRareLiveMatchSurprise;`, liveNarrativeContext);
+const liveCommentaryEvents = [];
+const liveSurpriseCategories = [];
+for (let matchIndex = 0; matchIndex < 2; matchIndex++) {
+  const liveMatch = {
+    minute: 20,
+    clockSeconds: 20 * 60,
+    momentum: 0,
+    confidence: 50,
+    scoreFor: 0,
+    scoreAgainst: 0,
+    weather: "Açık",
+    nextSurpriseMinute: 0,
+    liveCommentaryHistory: [],
+    liveSurpriseHistory: [],
+    log: []
+  };
+  for (let eventIndex = 0; eventIndex < 8; eventIndex++) {
+    liveNarrativeContext.addLiveMatchCommentary(liveMatch);
+    liveCommentaryEvents.push(liveMatch.log[0].text);
+  }
+  liveNarrativeContext.addRareLiveMatchSurprise(liveMatch);
+  liveSurpriseCategories.push(liveMatch.liveSurpriseHistory[0]);
+}
 const forwardActionModifier = leagueSimulation.matchActionRatingModifier({
   shotsOnTarget: 2,
   dribblesCompleted: 3,
@@ -225,6 +381,72 @@ const prestigeProfile = js.slice(js.indexOf("function leaguePrestigeProfile()"),
 const deleteCareer = js.slice(js.indexOf("function deleteCareerSlotConfirmed"), js.indexOf("function openCareerManager"));
 const saveFunction = js.slice(js.indexOf("function save()"), js.indexOf("function load()"));
 const resolveHighlightFunction = js.slice(js.indexOf("function resolveHighlight(index)"), js.indexOf("function applyLeagueFame"));
+const simulateResolvedPlayerAction = effect => {
+  const context = {
+    state: {
+      position: "Santrafor",
+      start: "wonderkid",
+      mentality: "balanced",
+      activePerk: null,
+      captain: false,
+      returnFear: false,
+      player: { name: "Deneme" },
+      stats: {
+        skill: 65, morale: 65, fatigue: 0, energy: 80, mental: 70, speed: 70,
+        streetRating: 60, form: 70, resilience: 75, stress: 50, chem: 60
+      },
+      storyTraits: {},
+      teammates: [],
+      match: {
+        highlight: { id: "test-scenario", minute: 30, choices: [{ title: "Test", effect, passType: "safe" }] },
+        clockSeconds: 30 * 60,
+        scoreFor: 0,
+        scoreAgainst: 0,
+        teamScoreFor: 0,
+        teamScoreAgainst: 0,
+        goals: 0,
+        assists: 0,
+        goalMinutes: [],
+        assistMinutes: [],
+        momentum: 0,
+        confidence: 50,
+        teamChemistry: 60,
+        riskChoices: 0,
+        log: [],
+        decisionHistory: [],
+        momentIndex: 0,
+        moments: [],
+        playMode: "interactive",
+        pendingChain: null
+      }
+    },
+    POSITION_ROLES: matchDataModule.POSITION_ROLES,
+    MatchData: { createMatchFollowUp: () => null },
+    teamLabel: name => name,
+    gameRandom: () => 0,
+    calculateHighlightSuccessChance: () => 1,
+    matchScenarioId: highlight => highlight.id,
+    recordOpponentMemory: () => false,
+    incrementMatchStat: (match, key) => { match[key] = (Number(match[key]) || 0) + 1; },
+    criticalScoringChance: () => 1,
+    replaceScheduledTeamGoalWithPlayerGoal: () => false,
+    playMatchCue: () => {},
+    updateLiveMatchDynamics: () => {},
+    adjustMatchCoachTrust: () => {},
+    recordTeammateInteraction: () => "none",
+    normalizeMatchStatistics: () => {},
+    recordDecision: () => {},
+    completeMatchTimeline: () => {},
+    clamp: (value, minimum = 0, maximum = 100) => Math.max(minimum, Math.min(maximum, value)),
+    formatMatchClock: () => "30:00"
+  };
+  vm.runInNewContext(`${resolveHighlightFunction}
+this.resolveHighlight = resolveHighlight;`, context);
+  context.resolveHighlight(0);
+  return context.state.match;
+};
+const resolvedShotWithoutTeamGoal = simulateResolvedPlayerAction("finish");
+const resolvedPassWithoutTeamGoal = simulateResolvedPlayerAction("pass");
 const replaceScheduledGoalFunction = js.slice(js.indexOf("function replaceScheduledTeamGoalWithPlayerGoal("), js.indexOf("function matchMomentumBand("));
 const showNextMatchMomentFunction = js.slice(js.indexOf("function showNextMatchMoment()"), js.indexOf("function configureMatchDecisionMoments("));
 const goalReplacementContext = {};
@@ -335,6 +557,17 @@ check("Takım arkadaşı dakikasında yalnızca etkileşim senaryosu seçilip oy
   teammateHighlight.teamInteraction === true &&
   teammateHighlight.title.includes("Costa") &&
   teammateHighlight.choices.length >= 3);
+check("Maç olayları aynı maçta ve art arda maçlarda yakın zamanda oynanan olay kimliklerini tekrarlamıyor",
+  new Set(teammateMatchEventIds).size === teammateMatchEventIds.length &&
+  new Set(teammateMatchSourceIds.slice(0, 8)).size === 8 &&
+  nextMatchEventIds.every(id => !firstMatchEventIds.includes(id)) &&
+  js.includes("rememberMatchScenario(chainedScenario)") &&
+  js.includes("recentHighlightSourceIds: Array.isArray(parsed.recentHighlightSourceIds)"));
+check("Canlı yorum ve sürpriz geçmişi kayıtlı kariyer boyunca maçlar arasında korunuyor",
+  js.includes("recentLiveCommentaryTexts: Array.isArray(parsed.recentLiveCommentaryTexts)") &&
+  js.includes("recentLiveSurpriseCategories: Array.isArray(parsed.recentLiveSurpriseCategories)") &&
+  js.includes("state.recentLiveCommentaryTexts = [") &&
+  js.includes("state.recentLiveSurpriseCategories = ["));
 check("Maç olayları uyumlu takım kombinasyonu, seken top ve zincir sınırına göre takip kararı üretiyor",
   chemistryFollowUp.id === "chain-chemistry" &&
   chemistryFollowUp.description.includes("Nzo Costa") &&
@@ -352,9 +585,45 @@ check("Üst lig servet hedefleri ve 5/10/20 sezon ekonomi testi mevcut", js.incl
 check("100 sezonluk şampiyonluk oranı test ediliyor", championshipOdds.seasons === 100 && championshipOdds.championships === 100 && championshipOdds.championshipRate === 1);
 check("1000 penaltı örneğinde gol oranı 70-80 aralığında", penalty1000.attempts === 1000 && penalty1000.goals >= 700 && penalty1000.goals <= 800 && penalty1000.rate >= 0.70 && penalty1000.rate <= 0.80);
 check("Oyuncu golü skora eklenirken bekleyen takım golünü değiştiriyor", playerGoalReplacedSchedule && goalReplacementMatch.scoreFor === 1 && goalReplacementMatch.teamScoreFor === 1 && goalReplacementMatch.teamGoalEvents.length === 2 && goalReplacementMatch.teamGoalEvents[0].minute === 40 && resolveHighlightFunction.includes("replaceScheduledTeamGoalWithPlayerGoal(match, minute)"));
+check("Oyuncu şutu veya gol pası takımın önceden tahmin edilen golü olmasa da gerçek skor fırsatı yaratıyor",
+  js.includes("const canScore = match.scoreFor < 6 && match.goals < 6") &&
+  js.includes("if (!replaceScheduledTeamGoalWithPlayerGoal(match, minute)) match.scoreFor++;") &&
+  js.includes("if (!pendingTeamGoal) {") &&
+  js.includes("match.assists++"));
+check("Başarılı şut ve pas kararları golsüz takım simülasyonunda skoru ve oyuncu istatistiğini değiştiriyor",
+  resolvedShotWithoutTeamGoal.scoreFor === 1 &&
+  resolvedShotWithoutTeamGoal.goals === 1 &&
+  resolvedPassWithoutTeamGoal.scoreFor === 1 &&
+  resolvedPassWithoutTeamGoal.assists === 1);
 check("Maç anlatımı çeşitleniyor ve derbi/kupa ekranı farklı sınıflar taşıyor", js.includes("özgüvenli bir şekilde oyunu ileri taşıyor") && js.includes("derby-match-hero") && js.includes("cup-match-hero"));
 check("Ayarlar beş kişilik oyun testi notlarını yerel olarak kaydediyor", html.includes('id="usability-notes"') && js.includes("sokagin-usability-notes"));
 check("CSS tekrarları için gereksiz important kullanımına son verildi", !css.includes("!important"));
+check("Genel tasarım sistemi koyu lacivert, tek vurgu rengi, modern panel ve düğmeleri tanımlıyor",
+  css.includes("Premium career visual system") &&
+  css.includes("--ac: #65d4c6") &&
+  css.includes(".nav-item.active") &&
+  css.includes(".button-primary") &&
+  css.includes(".modal::backdrop"));
+check("Ana ekran profesyonel odak, yaklaşan maç, durum ve son olay hiyerarşisine taşındı",
+  js.includes("dashboard-focus") &&
+  js.includes("dashboard-match-card") &&
+  js.includes("dashboard-content-grid") &&
+  js.includes("dashboard-feed-column") &&
+  css.includes(".dashboard-focus"));
+check("Kariyer hafızası anılar, rekorlar, takım morali ve taraftar itibarıyla maç sonuçlarına bağlanıyor",
+  js.includes("function ensureCareerMemory()") &&
+  js.includes("function recordMatchCareerMoments(match, won)") &&
+  js.includes("function applyCareerMatchEffects(match, won)") &&
+  js.includes("careerMoments") &&
+  js.includes("teamMorale") &&
+  js.includes("fanReputation") &&
+  js.includes("renderCareerArchive"));
+check("Maç performansı menajer, piyasa değeri, gol serisi, rakip rekabeti ve sezon istatistiklerine bağlanıyor",
+  js.includes("agentTrust") &&
+  js.includes("opponentRivalries") &&
+  js.includes("careerLongestGoalStreak") &&
+  js.includes("seasonStats.minutes") &&
+  js.includes("renderMatchContext"));
 check("Kariyer verisi ve maç senaryoları ayrı modüllerde yükleniyor", html.includes('src="career-data.js"') && html.includes('src="match-data.js"') && read("build.js").includes('"career-data.js"') && read("build.js").includes('"match-data.js"') && sw.includes("./career-data.js") && sw.includes("./match-data.js"));
 check("Maç atmosferi derbi, kupa ve Avrupa maçları için farklı değerler üretiyor", js.includes("function calculateMatchAtmosphere") && js.includes("if (match.derby) return 90") && js.includes('if (match.competition === "cup") return 95') && js.includes('if (state.careerStage === "international") return 90'));
 check("Takım içi iletişim kartı dört seçimle maç akışını durdurup devam ettiriyor", js.includes("function createTeamCommunication") && js.includes("function resolveTeamCommunication") && js.includes("data-team-communication") && js.includes("match.teamCommunication"));
@@ -437,6 +706,19 @@ check("Antrenman odağı seçimi kayda alınarak ilgili maç becerilerini geliş
 check("Maç içi momentum ve özgüven takım gollerine, kararlara ve canlı ekrana bağlı", js.includes("function updateLiveMatchDynamics") && js.includes("updateLiveMatchDynamics(match, event.side === \"for\"") && js.includes("momentum: 0, confidence: 50") && js.includes("matchDecisionModifier({") && js.includes("renderMatchDynamics(match)") && css.includes(".match-dynamics") && js.includes("match.momentum = Number.isFinite(match.momentum)"));
 check("Maç modu tam oynama, otomatik simülasyon ve kritik an akışını seçiyor", js.includes('matchPlayMode: "interactive"') && js.includes('["interactive", "simulate", "critical"].includes(parsed.matchPlayMode)') && js.includes("function configureMatchDecisionMoments(match)") && js.includes("function shouldAutoResolveMatchMoment(match)") && js.includes("function bestSimulatedChoiceIndex(match)") && js.includes('data-match-mode="${id}"') && js.includes('event.target.closest("[data-match-mode]")'));
 check("Canlı maç saati saniyeyle ilerliyor, hız seçiliyor ve kritik anlarda duruyor", js.includes("function formatMatchClock(totalSeconds)") && js.includes("function tickMatchClock()") && js.includes("setInterval(tickMatchClock, MATCH_CLOCK_TICK_MS)") && js.includes('data-match-speed="${speed}"') && js.includes('event.target.closest("[data-match-speed]")') && js.includes('id="live-match-feed"') && js.includes("match.highlight || match.pendingSubstitution"));
+check("Canlı maç akışı çok kategorili, dinamik ve tekrarı azaltılmış olay havuzu kullanıyor",
+  js.includes("function addLiveMatchCommentary(match)") &&
+  js.includes("TAKIM ARKADAŞI") &&
+  js.includes("liveCommentaryHistory") &&
+  js.includes("availableTexts"));
+check("Canlı anlatım ve sürprizler art arda maçlarda yakın zamanda kullanılan içerikten kaçınıyor",
+  new Set(liveCommentaryEvents).size === liveCommentaryEvents.length &&
+  new Set(liveSurpriseCategories).size === liveSurpriseCategories.length);
+check("Maçlarda nadir sürprizler kategori ve dakika bazında oluşturuluyor",
+  js.includes("function addRareLiveMatchSurprise(match)") &&
+  js.includes("nextSurpriseMinute") &&
+  js.includes("liveSurpriseHistory") &&
+  js.includes("MEDYA"));
 check("Kritik anlar tam dakika yerine rastgele saniyede durabiliyor", js.includes("function createCriticalMomentSecondOffsets(moments)") && js.includes("randomInt(1, 59)") && js.includes("match.clockSeconds = minute * 60 + second") && js.includes("nextMoment * 60 + nextSecondOffset") && js.includes('const eventTime = `${formatMatchClock(match.clockSeconds)} —`;'));
 check("Takım adlarının altında yalnızca şehir gösteriliyor", js.includes("function teamLocationLabel(teamName)") && js.includes("return teamLocation(teamName).city;") && js.includes("teamLocationLabel(currentClub())") && js.includes("teamLocationLabel(opponentName)"));
 check("Canlı maçta karar düğmeleri momentum panelinden önce, kritik mod karar sırası ve skor alanı kompakt",
@@ -455,6 +737,17 @@ check("Sezon hedefleri maç ve sezon sonu değerlendirmesine bağlanıyor", js.i
 check("Sezon hedefleri gösterge paneli ve lig ekranında görünüyor", js.includes("function renderSeasonObjectives()") && (js.match(/\$\{renderSeasonObjectives\(\)\}/g) || []).length >= 2 && css.includes(".season-objective-list"));
 check("Eski kayıtta bilinmeyen sezon istatistikleri kariyer toplamından kopyalanmıyor", js.includes(": { ...defaults.seasonStats }"));
 check("Oyun içi rastgelelik kariyer kaydına bağlı ve tekrarlanabilir", js.includes("function gameRandom()") && js.includes("randomSeed") && (js.match(/Math\.random\(/g) || []).length === 2);
+check(`20 kariyer tohumlu ilk fikstür simülasyonu ${firstMatchScoreVariety} farklı skor çizgisi üretiyor`,
+  firstMatchScoreVariety >= 4 &&
+  sameCareerFixture.scoreFor === repeatedSameCareerFixture.scoreFor &&
+  sameCareerFixture.scoreAgainst === repeatedSameCareerFixture.scoreAgainst &&
+  js.includes("careerSeed, randomSeed: careerSeed") &&
+  js.includes("state.careerSeed = Number.isInteger(parsed.careerSeed) ? parsed.careerSeed >>> 0 : state.randomSeed") &&
+  js.includes("LeagueSimulation.createRandom(`${careerSeed}:${matchSeed}`)"));
+check("Aynı maç sonucunda daha iyi hücum aksiyonları reytingi yükseltiyor",
+  strongPerformanceRating > poorPerformanceRating);
+check(`Aynı performansın farklı kariyer tohumlarında ${firstMatchRatingVariety} farklı reyting üretmesi`,
+  firstMatchRatingVariety >= 4);
 check("Profesyonel lig prestiji kariyer evresinden önce hesaplanıyor", prestigeProfile.indexOf("if (state.pro)") < prestigeProfile.indexOf('if (state.careerStage === "u19")'));
 check("Profesyonel maçlarda lig reytingi güncelleniyor", js.includes("state.stats.streetRating = clamp(state.stats.streetRating +"));
 check("Maç sakatlığı sonraki maç haftasını kadro dışı bırakıyor", js.includes("function applyInjury(matchRelated = false)") && js.includes("const injuredWeek = matchRelated ? state.week : state.week - 1;") && js.includes('id="skip-match"'));
