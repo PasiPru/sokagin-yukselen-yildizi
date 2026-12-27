@@ -2438,25 +2438,7 @@ function setupLeague(clubName, kind, division = "U19") {
   }
   state.fixtures = [];
   state.standings = teams.map(name => ({ name, ...teamLocation(name), played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }));
-  const rotation = [...teams];
-  if (rotation.length % 2) rotation.push(null);
-  for (let round = 0; round < rotation.length - 1; round++) {
-    const matches = [];
-    for (let index = 0; index < rotation.length / 2; index++) {
-      const home = rotation[index];
-      const away = rotation[rotation.length - 1 - index];
-      if (home && away) matches.push({ home, away, homeScore: null, awayScore: null });
-    }
-    state.fixtures.push(matches);
-    const fixed = rotation[0];
-    const rest = rotation.slice(1);
-    rest.unshift(rest.pop());
-    rotation.splice(0, rotation.length, fixed, ...rest);
-  }
-  const secondHalf = state.fixtures.map(round => round.map(match => ({
-    home: match.away, away: match.home, homeScore: null, awayScore: null
-  })));
-  state.fixtures.push(...secondHalf);
+  state.fixtures = LeagueSimulation.createRoundRobinFixtures(teams, gameRandom);
   state.rival = chooseRival(clubName, teams);
   state.leagueOffset = Math.max(0, state.week - 1);
   teams.forEach(team => {
@@ -3280,9 +3262,6 @@ function renderUpperLeagueEconomyGoals() {
 function renderDashboard() {
   const opponent = nextOpponent();
   const events = state.pendingEvents.slice(0, 2);
-  const guide = state.week <= 3 && !state.firstGuideDismissed
-    ? `<div class="panel onboarding-guide"><div class="panel-heading"><h2>İlk üç hafta rehberi</h2><span>${state.week}. HAFTA</span></div><p class="subtle">${state.week === 1 ? "1) Haftalık planını seç. 2) Maç Merkezi’nde maça gir. 3) Kritik anlarda karar ver." : state.week === 2 ? "Menüyü açmadan Genel Bakış, Haftalık Plan ve Maç Merkezi arasında geç; önemli olaya kadar ilerle seçeneği planını otomatik sürdürebilir." : "Maç bittiğinde hoca güveni, hedefler ve haberler güncellenir. Rehberi kapatabilir veya devamını izleyebilirsin."}</p><button type="button" class="button button-quiet" data-dismiss-guide>Kılavuzu kapat</button></div>`
-    : "";
   const injuryAlert = state.injury ? `<div class="injury-alert"><strong>Revir bilgisi:</strong> ${escapeHtml(state.injury.name)} · ${state.injury.weeks} hafta dinlenme. Bu dönemde toparlanma planları kullanabilirsin; kariyerin devam ediyor.</div>` : "";
   const eventHtml = events.length ? events.map(event => `<div class="feed-item"><span class="feed-icon">✦</span><div>${escapeHtml(eventText(event))}<small>${event.weeks} hafta önce başlayan bir olay zinciri</small></div></div>`).join("") : `<div class="feed-item"><span class="feed-icon">✳</span><div>Bu hafta hikâyenin yeni sayfasını sen yaz.<small>Bir plan seç, maça hazırlan.</small></div></div>`;
   const phoneItem = state.transferOffer
@@ -3305,7 +3284,6 @@ function renderDashboard() {
     : "";
   return `<section class="page dashboard-page">
     ${injuryAlert}
-    ${guide}
     ${renderStoryEvent()}
     <div class="dashboard-topline">
       <div><span class="eyebrow">${escapeHtml(currentLeague())}</span><strong>${escapeHtml(teamLabel(currentClub()))}</strong></div>
@@ -4406,6 +4384,28 @@ function initStartDialog() {
   const settingsDialog = document.getElementById("settings-dialog");
   const feedbackDialog = document.getElementById("feedback-dialog");
   const careerDialog = document.getElementById("career-dialog");
+  const welcomeIntroTitle = document.getElementById("welcome-intro-title");
+  const welcomeIntroText = document.getElementById("welcome-intro-text");
+  const welcomeIntroDots = [...document.querySelectorAll(".welcome-intro-dots i")];
+  const welcomeIntroSteps = [
+    ["Kariyerini kur", "Adını, mevkiini ve kulübünü seç."],
+    ["Her hafta karar ver", "Planını belirle, gücünü koru, maça hazırlan."],
+    ["Maçta öne çık", "Kritik anlara karar ver ve kariyerini büyüt."]
+  ];
+  let welcomeIntroIndex = 0;
+  let welcomeIntroTimer = null;
+  const showWelcomeIntroStep = index => {
+    welcomeIntroIndex = index % welcomeIntroSteps.length;
+    if (welcomeIntroTitle) welcomeIntroTitle.textContent = welcomeIntroSteps[welcomeIntroIndex][0];
+    if (welcomeIntroText) welcomeIntroText.textContent = welcomeIntroSteps[welcomeIntroIndex][1];
+    welcomeIntroDots.forEach((dot, dotIndex) => dot.classList.toggle("active", dotIndex === welcomeIntroIndex));
+  };
+  if (!document.documentElement.classList.contains("reduce-motion") && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    welcomeIntroTimer = window.setInterval(() => showWelcomeIntroStep(welcomeIntroIndex + 1), 2600);
+  }
+  welcome.addEventListener("close", () => {
+    if (welcomeIntroTimer) window.clearInterval(welcomeIntroTimer);
+  });
   const reduceMotionToggle = document.getElementById("reduce-motion-toggle");
   const matchSoundToggle = document.getElementById("match-sound-toggle");
   const usabilityNotes = document.getElementById("usability-notes");
@@ -8303,11 +8303,6 @@ function bindEvents() {
     }
     if (event.target.closest("#fast-forward-week")) {
       advanceToImportantEvent();
-      return;
-    }
-    if (event.target.closest("[data-dismiss-guide]")) {
-      state.firstGuideDismissed = true;
-      render();
       return;
     }
     if (event.target.closest("[data-download-season-card]")) {

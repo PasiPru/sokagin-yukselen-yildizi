@@ -2963,6 +2963,41 @@ body {
   text-transform: uppercase;
   animation: welcome-rise-in .48s .12s ease both;
 }
+.welcome-intro {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-height: 58px;
+  margin: -2px 0 2px;
+  animation: welcome-rise-in .48s .12s ease both;
+}
+.welcome-intro strong {
+  color: #eefbfc;
+  font: 800 clamp(14px, 2vw, 17px) var(--hd);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.welcome-intro span {
+  color: rgba(226, 236, 241, .72);
+  font-size: clamp(11px, 1.5vw, 13px);
+}
+.welcome-intro-dots {
+  display: flex;
+  gap: 5px;
+  margin-top: 3px;
+}
+.welcome-intro-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(168, 200, 210, .28);
+  transition: width .25s ease, background .25s ease;
+}
+.welcome-intro-dots i.active {
+  width: 18px;
+  border-radius: 6px;
+  background: #72dce5;
+}
 .welcome-actions {
   display: grid;
   justify-items: center;
@@ -3034,6 +3069,16 @@ body {
   width: min(440px, calc(100vw - 28px));
   background: #111827;
   border-color: rgba(148, 163, 184, .35);
+}
+body:has(.settings-modal[open]) .app-shell {
+  visibility: hidden;
+}
+body:has(#start-dialog[open]) .app-shell {
+  visibility: hidden;
+}
+.settings-modal::backdrop {
+  background: #07101f;
+  backdrop-filter: none;
 }
 .settings-modal .career-dialog-heading h2 {
   color: #f3f4f6;
@@ -3465,7 +3510,22 @@ body {
   color: var(--muted);
 }
 .page {
-  animation: none;
+  animation: page-enter .32s cubic-bezier(.2,.75,.25,1) both;
+}
+.page > :nth-child(n) {
+  animation: page-item-in .36s cubic-bezier(.2,.75,.25,1) both;
+}
+.page > :nth-child(2) { animation-delay: .04s; }
+.page > :nth-child(3) { animation-delay: .08s; }
+.page > :nth-child(4) { animation-delay: .12s; }
+.page > :nth-child(n+5) { animation-delay: .16s; }
+@keyframes page-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes page-item-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
 }
 .hero {
   background: var(--panel);
@@ -3606,5 +3666,277 @@ body {
   }
   .match-context-panel > div:last-child {
     border-bottom: 0;
+  }
+}
+
+/* Use every available viewport pixel consistently across phones, tablets and desktops. */
+html,
+body {
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-inline: 0;
+}
+
+.main-content {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+.reference-dashboard,
+.footer {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+}
+
+@media (max-width: 767px) {
+  .app-shell,
+  .main-content,
+  .sidebar {
+    width: 100%;
+    max-width: none;
+  }
+
+  .sidebar {
+    left: 0;
+    right: 0;
+    transform: none;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .app-shell,
+  .main-content,
+  .sidebar {
+    width: 100%;
+    max-width: none;
+  }
+
+  .sidebar {
+    left: 0;
+    right: 0;
+    transform: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    width: 100%;
+  }
+
+  .sidebar {
+    width: 220px;
+    max-width: 220px;
+  }
+
+  .main-content {
+    width: calc(100% - 220px);
+    max-width: none;
+  }
+
+  .reference-dashboard {
+    width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --mobile-nav-height: 178px;
+  }
+
+  .sidebar {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    height: var(--mobile-nav-height);
+    min-height: var(--mobile-nav-height);
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: 64px 106px;
+    gap: 4px;
+    align-items: stretch;
+    padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .sidebar .navigation {
+    width: 100%;
+    min-width: 0;
+    height: 64px;
+    display: flex;
+    flex-direction: row;
+    gap: 3px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .sidebar .nav-item {
+    width: 56px;
+    min-width: 56px;
+    height: 58px;
+    min-height: 58px;
+    flex: 0 0 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    font-size: 8px;
+    line-height: 1.05;
+    text-align: center;
+  }
+
+  .sidebar .nav-item::after {
+    display: block;
+  }
+
+  .sidebar .nav-item > span {
+    width: auto;
+    flex: none;
+  }
+
+  .sidebar .sidebar-bottom {
+    width: 100%;
+    height: 106px;
+    display: block;
+    margin: 0;
+  }
+
+  .sidebar .career-controls {
+    width: 100%;
+    height: 106px;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(3, 32px);
+    gap: 3px;
+    padding: 2px 0 0;
+    border: 0;
+  }
+
+  .sidebar .career-control {
+    width: 100%;
+    min-height: 32px;
+    height: 32px;
+    justify-content: flex-start;
+    padding: 3px 8px;
+  }
+
+  .sidebar .career-control .control-label {
+    display: inline;
+  }
+
+  .mobile-career-actions {
+    display: none;
+  }
+
+  .main-content {
+    width: 100%;
+    max-width: none;
+    margin-left: 0;
+    padding-left: 12px;
+    padding-right: 12px;
+    padding-bottom: calc(var(--mobile-nav-height) + 14px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Tighter desktop header and left-side navigation layout. */
+@media (min-width: 1024px) {
+  .topbar {
+    height: 70px;
+  }
+
+  .topbar .reference-header-actions {
+    justify-content: flex-end;
+  }
+
+  .header-title {
+    flex: 0 1 auto;
+    margin-right: auto;
+    text-align: left;
+  }
+
+  .header-balance,
+  .header-market-button,
+  .avatar-button.game-logo-button,
+  .mobile-career-actions {
+    flex: 0 0 auto;
+  }
+
+  .header-balance {
+    margin-left: 14px;
+  }
+
+  .sidebar {
+    display: flex;
+  }
+
+  .sidebar .brand {
+    margin-bottom: 4px;
+  }
+
+  .sidebar .navigation {
+    flex: 0 0 auto;
+  }
+
+  .nav-item[data-page="dashboard"] {
+    margin-bottom: 8px;
+  }
+
+  .sidebar-bottom {
+    width: 100%;
+  }
+
+  .sidebar-bottom .career-controls {
+    display: grid;
+  }
+
+  .career-control {
+    min-height: 38px;
+  }
+}
+
+/* Balanced match-center hero on wide screens. */
+@media (min-width: 1024px) {
+  .match-hero {
+    min-height: 230px;
+  }
+
+  .match-hero .scoreline {
+    width: min(900px, 82%);
+    max-width: 900px;
+    grid-template-columns: minmax(180px, 1fr) 170px minmax(180px, 1fr);
+  }
+
+  .match-hero .score-club .club-badge,
+  .match-hero .score-club .team-crest {
+    width: 64px;
+    height: 64px;
+  }
+
+  .match-hero .score-club strong {
+    font-size: 13px;
+  }
+
+  .match-hero .score-center strong {
+    font-size: 36px;
+  }
+
+  .match-hero .match-meta {
+    max-width: 920px;
+    margin: 12px auto 0;
   }
 }

@@ -283,6 +283,39 @@
     };
   }
 
+  function createRoundRobinFixtures(teams, random = Math.random) {
+    const rotation = [...teams];
+    for (let index = rotation.length - 1; index > 0; index--) {
+      const sample = Number(random());
+      const safeSample = Number.isFinite(sample) ? Math.max(0, Math.min(1 - Number.EPSILON, sample)) : 0.5;
+      const swapIndex = Math.floor(safeSample * (index + 1));
+      [rotation[index], rotation[swapIndex]] = [rotation[swapIndex], rotation[index]];
+    }
+    if (rotation.length % 2) rotation.push(null);
+
+    const firstHalf = [];
+    for (let round = 0; round < rotation.length - 1; round++) {
+      const fixtures = [];
+      for (let index = 0; index < rotation.length / 2; index++) {
+        const home = rotation[index];
+        const away = rotation[rotation.length - 1 - index];
+        if (home && away) fixtures.push({ home, away, homeScore: null, awayScore: null });
+      }
+      firstHalf.push(fixtures);
+      const fixed = rotation[0];
+      const rest = rotation.slice(1);
+      rest.unshift(rest.pop());
+      rotation.splice(0, rotation.length, fixed, ...rest);
+    }
+
+    return firstHalf.concat(firstHalf.map(round => round.map(fixture => ({
+      home: fixture.away,
+      away: fixture.home,
+      homeScore: null,
+      awayScore: null
+    }))));
+  }
+
   function createGoalSchedule(goalsFor, goalsAgainst, options = {}) {
     const random = typeof options.random === "function" ? options.random : Math.random;
     const startMinute = Math.max(1, Math.min(90, Math.floor(Number(options.startMinute) || 1)));
@@ -308,6 +341,7 @@
     expectedGoals,
     simulateMatch,
     createRandom,
+    createRoundRobinFixtures,
     createGoalSchedule,
     playerScoringChance,
     playerConcessionChance,

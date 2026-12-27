@@ -2,6 +2,7 @@ const assert = require("assert");
 const {
   simulateMatch,
   createRandom,
+  createRoundRobinFixtures,
   createGoalSchedule,
   playerScoringChance,
   playerConcessionChance
@@ -76,6 +77,28 @@ assert(strongHomeWins / samples > 0.6, "Güç farkı güçlü takım lehine beli
 const firstSeeded = simulateMatch("Galatasaray", "Fenerbahçe", { random: createRandom("season-1-round-1") });
 const secondSeeded = simulateMatch("Galatasaray", "Fenerbahçe", { random: createRandom("season-1-round-1") });
 assert.deepStrictEqual(firstSeeded, secondSeeded, "Aynı tohum aynı simülasyon sonucunu vermeli");
+
+const leagueTeams = Array.from({ length: 18 }, (_, index) => `Takım ${index + 1}`);
+const seededFixture = seed => createRoundRobinFixtures(leagueTeams, createRandom(seed));
+const firstSchedule = seededFixture("career-one");
+assert.deepStrictEqual(firstSchedule, seededFixture("career-one"), "Aynı kariyer tohumu aynı fikstürü üretmeli");
+assert.strictEqual(firstSchedule.length, 34, "18 takımlı lig 34 haftalık fikstür üretmeli");
+const firstOpponentByCareer = new Set(Array.from({ length: 20 }, (_, index) =>
+  seededFixture(`career-${index}`).find(round =>
+    round.some(fixture => fixture.home === "Takım 1" || fixture.away === "Takım 1")
+  ).find(fixture => fixture.home === "Takım 1" || fixture.away === "Takım 1")
+).map(fixture => fixture.home === "Takım 1" ? fixture.away : fixture.home));
+assert(firstOpponentByCareer.size >= 8, "Farklı kariyer tohumları ilk rakipleri çeşitlendirmeli");
+for (let roundIndex = 0; roundIndex < 17; roundIndex++) {
+  const firstHalf = firstSchedule[roundIndex];
+  const returnLeg = firstSchedule[roundIndex + 17];
+  assert.strictEqual(firstHalf.length, 9, "Her normal lig haftasında 9 maç olmalı");
+  firstHalf.forEach(fixture => {
+    assert(returnLeg.some(reverse =>
+      reverse.home === fixture.away && reverse.away === fixture.home
+    ), "İkinci devrede aynı eşleşme saha değiştirerek oynanmalı");
+  });
+}
 
 const goalSchedule = createGoalSchedule(3, 2, {
   startMinute: 20,

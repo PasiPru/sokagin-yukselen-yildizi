@@ -121,7 +121,13 @@
     <div class="welcome-content">
       <div class="welcome-logo"><img src="./assets/game-logo.jpg" data-logo-fallback="./assets/game-logo.png" alt="Sokağın Yükselen Yıldızı logosu"></div>
       <h1 id="welcome-title" class="visually-hidden">Sokağın Yükselen Yıldızı</h1>
-      <p class="welcome-slogan">Kendi hikâyeni yaz.</p>
+      <div class="welcome-intro" id="welcome-intro" aria-live="polite">
+        <strong id="welcome-intro-title">Kariyerini kur</strong>
+        <span id="welcome-intro-text">Adını, mevkiini ve kulübünü seç.</span>
+        <div class="welcome-intro-dots" aria-hidden="true">
+          <i class="active"></i><i></i><i></i>
+        </div>
+      </div>
       <nav class="welcome-actions" aria-label="Başlangıç seçenekleri">
         <button class="button welcome-action" id="new-career" type="button">Yeni Kariyer</button>
         <button class="button welcome-action" id="continue-career" type="button" disabled>Devam Et</button>

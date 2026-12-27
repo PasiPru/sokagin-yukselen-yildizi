@@ -492,7 +492,7 @@ check("Geri dönen olaylar 4-20 hafta veya sezonlar sonra takip kararlarıyla ç
 check("Önemli kararlar hafızaya alınıp sezon/emeklilik zaman çizelgesinde gösteriliyor", js.includes("function recordDecision") && js.includes("decisionMemory") && js.includes("function renderDecisionTimeline") && js.includes("Seni buraya getiren kararlar"));
 check("Önemli olaya kadar ilerleme seçili haftalık planı otomatik uygulayıp önemli olayda duruyor", js.includes("function advanceToImportantEvent") && js.includes("Önemli olaya kadar ilerle") && js.includes("if (state.injury || state.transferOffer || state.storyEvent"));
 check("Hızlı ilerleme maçın başladığı anda durup planı otomatik uygular", js.includes("if (!state.matchPlayed)") && js.includes("if (state.selectedPlan) applyPlan(state.selectedPlan)") && js.includes("Maçın başladığı ana geldin"));
-check("İlk üç hafta rehberi atlanabilir ve sezon kartı indirilebilir", js.includes("İlk üç hafta rehberi") && js.includes("data-dismiss-guide") && js.includes("function downloadSeasonCard") && js.includes("data-download-season-card"));
+check("Gereksiz ilk üç hafta rehberi kaldırıldı ve sezon kartı indirilebilir", !js.includes("İlk üç hafta rehberi") && !js.includes("data-dismiss-guide") && js.includes("function downloadSeasonCard") && js.includes("data-download-season-card"));
 check("Handball ve son adam kartları güvenli/riskli seçenekleri farklı gol sonuçlarıyla ayırıyor", js.includes("Serbest vuruştan gol oldu") && js.includes("gol fırsatı kesin önlendi") && js.includes("Serbest vuruş riski"));
 check("Oyun açıklamaları A takım başlangıcını ve üç arketipi doğru anlatıyor", html.includes("profesyonel kariyerine üç farklı hikâyeyle") && html.includes("Alt Lig Savaşçısı") && html.includes("61–65") && html.includes("Kırık Kaptan"));
 check("Mobil okunabilirlik ana metin 14px ve küçük etiketler 12px olacak şekilde yükseltiliyor", css.includes("font-size: 14px") && css.includes("font-size: 12px"));
@@ -737,6 +737,10 @@ check("Sezon hedefleri maç ve sezon sonu değerlendirmesine bağlanıyor", js.i
 check("Sezon hedefleri gösterge paneli ve lig ekranında görünüyor", js.includes("function renderSeasonObjectives()") && (js.match(/\$\{renderSeasonObjectives\(\)\}/g) || []).length >= 2 && css.includes(".season-objective-list"));
 check("Eski kayıtta bilinmeyen sezon istatistikleri kariyer toplamından kopyalanmıyor", js.includes(": { ...defaults.seasonStats }"));
 check("Oyun içi rastgelelik kariyer kaydına bağlı ve tekrarlanabilir", js.includes("function gameRandom()") && js.includes("randomSeed") && (js.match(/Math\.random\(/g) || []).length === 2);
+check("Yeni lig fikstürü kariyer tohumu ile farklı kura üretir",
+  js.includes("state.fixtures = LeagueSimulation.createRoundRobinFixtures(teams, gameRandom)") &&
+  JSON.stringify(leagueSimulation.createRoundRobinFixtures(["A", "B", "C", "D"], leagueSimulation.createRandom("kariyer-a"))) !==
+    JSON.stringify(leagueSimulation.createRoundRobinFixtures(["A", "B", "C", "D"], leagueSimulation.createRandom("kariyer-b"))));
 check(`20 kariyer tohumlu ilk fikstür simülasyonu ${firstMatchScoreVariety} farklı skor çizgisi üretiyor`,
   firstMatchScoreVariety >= 4 &&
   sameCareerFixture.scoreFor === repeatedSameCareerFixture.scoreFor &&
