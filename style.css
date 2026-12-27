@@ -3750,7 +3750,7 @@ body {
 
 @media (max-width: 760px) {
   :root {
-    --mobile-nav-height: 178px;
+    --mobile-nav-height: 72px;
   }
 
   .sidebar {
@@ -3760,34 +3760,43 @@ body {
     left: 0;
     width: 100%;
     max-width: none;
-    height: var(--mobile-nav-height);
-    min-height: var(--mobile-nav-height);
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-template-rows: 64px 106px;
+    height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+    min-height: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: row;
+    align-items: center;
     gap: 4px;
-    align-items: stretch;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x;
     padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
     border: 0;
     border-top: 1px solid var(--line);
   }
 
+  .sidebar::-webkit-scrollbar {
+    display: none;
+  }
+
   .sidebar .navigation {
-    width: 100%;
-    min-width: 0;
-    height: 64px;
+    width: auto;
+    min-width: max-content;
+    height: auto;
+    flex: 0 0 auto;
     display: flex;
     flex-direction: row;
     gap: 3px;
-    overflow-x: auto;
-    overflow-y: hidden;
+    overflow: visible;
+    scroll-snap-type: none;
   }
 
   .sidebar .nav-item {
     width: 56px;
     min-width: 56px;
-    height: 58px;
-    min-height: 58px;
+    height: 56px;
+    min-height: 56px;
     flex: 0 0 56px;
     display: flex;
     flex-direction: column;
@@ -3798,6 +3807,7 @@ body {
     font-size: 8px;
     line-height: 1.05;
     text-align: center;
+    scroll-snap-align: none;
   }
 
   .sidebar .nav-item::after {
@@ -3810,27 +3820,28 @@ body {
   }
 
   .sidebar .sidebar-bottom {
-    width: 100%;
-    height: 106px;
+    width: auto;
+    height: auto;
+    flex: 0 0 auto;
     display: block;
     margin: 0;
   }
 
   .sidebar .career-controls {
-    width: 100%;
-    height: 106px;
-    display: grid;
-    grid-template-columns: 1fr;
-    grid-template-rows: repeat(3, 32px);
-    gap: 3px;
-    padding: 2px 0 0;
+    width: auto;
+    height: auto;
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    padding: 0;
     border: 0;
   }
 
   .sidebar .career-control {
-    width: 100%;
-    min-height: 32px;
-    height: 32px;
+    width: max-content;
+    min-width: max-content;
+    min-height: 44px;
+    height: 44px;
     justify-content: flex-start;
     padding: 3px 8px;
   }
