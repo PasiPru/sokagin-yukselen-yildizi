@@ -515,7 +515,7 @@ const SAVE_MIGRATION_BACKUP_KEY = "sokagin-yukselen-yildizi-migration-backup";
 const REDUCE_MOTION_KEY = "sokagin-yukselen-yildizi-reduce-motion";
 const ACTIVE_SLOT_KEY = "sokagin-yukselen-yildizi-active-slot";
 const SAVE_SLOT_COUNT = 10;
-const SAVE_SCHEMA_VERSION = 3;
+const SAVE_SCHEMA_VERSION = 5;
 const EMERGENCY_LOAN_BALANCE_LIMIT = 250;
 const AVERAGE_PENALTY_CONVERSION_RATE = 0.76;
 const PLAYER_PENALTY_CONVERSION_RATE = 0.76;
@@ -733,9 +733,9 @@ const STORY_EVENTS = [
   { id: "wonderkid-pressure", title: "Wonderkid etiketi", description: "Basın seni geleceğin yıldızı ilan etti. Beklentiler büyüdükçe sahaya çıkarken ayakların ağırlaşıyor.", requirements: ["young", "pro"], choices: [{ title: "Kendi hedefini belirle, etiketi boş ver", description: "Mental ve stres kontrolü", changes: { mental: 3, stress: -2 } }, { title: "Beklentiyi motivasyona çevir", description: "Yetenek ve şöhret, baskı da artar", changes: { skill: 2, fame: 2, stress: 3 } }] },
   { id: "late-night-food", title: "Gece yarısı gizli kaçamak", description: "Diyetisyene görünmeden mahalle büfesinden ağır bir şeyler yedin. Sabah antrenmanında miden rahatsız olabilir.", requirements: ["pro"], choices: [{ title: "Diyetisyene dürüstçe anlat", description: "Disiplin ve toparlanma", changes: { coachTrust: 2, stress: -1 }, traits: { nutrition: 1 } }, { title: "Sakla ve antrenmana çık", description: "Moral korunur, enerji ve disiplin düşebilir", changes: { morale: 1, energy: -3, coachTrust: -2 }, traits: { nutrition: -1 } }] },
   { id: "roots-return", title: "Başladığın mahalleye dönüş", description: "Kariyerinin son çemberinde çocukluğunun kulübü seni bedelsiz geri çağırıyor. Futbolu başladığın topraklarda bitirme fırsatı.", requirements: ["senior"], choices: [{ title: "Mahalle kulübüne dön", description: "Kariyerini köklerinde tamamla", changes: { morale: 5, family: 5, fame: 2 }, traits: { returnToRoots: true }, set: { returnToRoots: true } }, { title: "Profesyonel sahnede kal", description: "Bir sezon daha yarış, baskı sürer", changes: { coachTrust: 2, stress: 1 } }] },
-  { id: "broken-captain-load", title: "Doktorun dönüş protokolü", description: "Kulüp doktoru ACL ve menisküs dönüşünde yük sınırını hatırlatıyor. Yoğun antrenman ritmi hızlandırabilir ama nüks riskini artırır.", requirements: ["broken-captain"], choices: [{ title: "Kademeli yük ve toparlanma", description: "Özgüven ve istikrar kazan; gelişim yavaşlar", changes: { fatigue: -4, energy: 3, mental: 2, morale: 1 }, traits: { injuryConfidence: 2, workloadLimit: 4 } }, { title: "Acele edip çift idman yap", description: "Yetenek ve hoca güveni; yorgunluk ve nüks riski artar", changes: { skill: 2, fatigue: 8, coachTrust: 3 }, traits: { injuryConfidence: -2, injuryRisk: true, workloadLimit: -4 } }] },
-  { id: "broken-captain-doubt", title: "İkili mücadelede tereddüt", description: "Yüksek tempolu bir anda eski sakatlığın aklına geldi. Doktor kontrollü temas öneriyor; takım arkadaşların sahada cesaretini görmek istiyor.", requirements: ["broken-captain"], choices: [{ title: "Doğru anı bekle, güvenle oyna", description: "Soğukkanlılık ve kontrollü özgüven", changes: { mental: 2, stress: -2, coachTrust: 1 }, traits: { injuryConfidence: 1 } }, { title: "Her topa sert gir", description: "Tribün alkışı ve mücadele; fiziksel zorlanma riski", changes: { morale: 2, fatigue: 5, fanLove: 2 }, traits: { injuryRisk: true } }] },
-  { id: "wonderkid-expectations", title: "A takımda kredi süresi", description: "Teknik heyetin desteği yüksek ama her hatan manşet oluyor. İlk aylarda sabır mı isteyeceksin, beklentiyi hemen mi karşılayacaksın?", requirements: ["wonderkid"], choices: [{ title: "Sürece ve antrenmana odaklan", description: "Teknik gelişim bonusu ve stres kontrolü", changes: { skill: 2, mental: 2, stress: -1 }, traits: { coachTactic: "Gelişim odaklı" } }, { title: "Büyük söz ver, büyük oyna", description: "Taraftar desteği; kötü maçlarda beklenti baskısı artar", changes: { morale: 2, fame: 2, stress: 3, fanLove: 2 } }] },
+  { id: "broken-captain-load", title: "Doktorun dönüş protokolü", description: "Kulüp doktoru ACL ve menisküs dönüşünde yük sınırını hatırlatıyor. Yoğun antrenman ritmi hızlandırabilir ama nüks riskini artırır.", requirements: ["broken-captain"], choices: [{ title: "Kademeli yük ve toparlanma", description: "Özgüven ve istikrar kazan; gelişim yavaşlar", changes: { fatigue: -4, energy: 3, mental: 2, morale: 1 }, traits: { injuryConfidence: 2, workloadLimit: 4 }, scenarioPath: "controlled-return" }, { title: "Acele edip çift idman yap", description: "Yetenek ve hoca güveni; yorgunluk ve nüks riski artar", changes: { skill: 2, fatigue: 8, coachTrust: 3 }, traits: { injuryConfidence: -2, injuryRisk: true, workloadLimit: -4 }, scenarioPath: "early-risk" }] },
+  { id: "broken-captain-doubt", title: "İkili mücadelede tereddüt", description: "Yüksek tempolu bir anda eski sakatlığın aklına geldi. Doktor kontrollü temas öneriyor; takım arkadaşların sahada cesaretini görmek istiyor.", requirements: ["broken-captain"], choices: [{ title: "Doğru anı bekle, güvenle oyna", description: "Soğukkanlılık ve kontrollü özgüven", changes: { mental: 2, stress: -2, coachTrust: 1 }, traits: { injuryConfidence: 1 }, scenarioPath: "controlled-return" }, { title: "Her topa sert gir", description: "Tribün alkışı ve mücadele; fiziksel zorlanma riski", changes: { morale: 2, fatigue: 5, fanLove: 2 }, traits: { injuryRisk: true }, scenarioPath: "early-risk" }] },
+  { id: "wonderkid-expectations", title: "A takımda kredi süresi", description: "Teknik heyetin desteği yüksek ama her hatan manşet oluyor. İlk aylarda sabır mı isteyeceksin, beklentiyi hemen mi karşılayacaksın?", requirements: ["wonderkid"], choices: [{ title: "Sürece ve antrenmana odaklan", description: "Teknik gelişim bonusu ve stres kontrolü", changes: { skill: 2, mental: 2, stress: -1 }, traits: { coachTactic: "Gelişim odaklı" }, scenarioPath: "steady-development" }, { title: "Büyük söz ver, büyük oyna", description: "Taraftar desteği; kötü maçlarda beklenti baskısı artar", changes: { morale: 2, fame: 2, stress: 3, fanLove: 2 }, scenarioPath: "public-challenge" }] },
   { id: "warrior-cup-night", title: "Kupa gecesinde direnç sınavı", description: "Alt lig deplasmanında skor geride ve zemin ağır. Takım enerjini bekliyor; mücadeleyle öne çıkabilir ya da doğru anı kollayabilirsin.", requirements: ["lower-league-warrior"], choices: [{ title: "Presi sürdür ve mücadele et", description: "Savaşçı ruhu ve tribün desteği; yorgunluk artar", changes: { morale: 3, fanLove: 2, fatigue: 4, mental: 1 }, traits: { leadership: 1 } }, { title: "Enerjini koru, pas kanalını kapat", description: "Taktik uyum ve maç sonu direnci", changes: { chem: 2, energy: 2, coachTrust: 2 }, traits: { tacticalFit: 1 } }] },
   { id: "teammate-legacy", title: "Yılların takım arkadaşı", description: "Aynı kadroda uzun süre kalan arkadaşın, gelecekteki kariyerin için seninle ortak bir yol teklif ediyor.", requirements: ["teammate-bond"], choices: [{ title: "Beraber yeni bir sezon hedefle", description: "Uyum ve forma şansı artar", changes: { chem: 4, coachTrust: 2 }, traits: { friendBond: 4 } }, { title: "Bireysel hedefini öncelikle", description: "Yetenek artar, takım bağı hafif zayıflar", changes: { skill: 2, chem: -2 }, traits: { friendBond: -2 } }, { title: "Sözleşme görüşmesinde birlikte hareket et", description: "Liderlik ve yönetim desteği", changes: { presidentOpinion: 2, mental: 2 }, traits: { leadership: 1 } }] },
   { id: "family-followup", title: "Aile desteğinin bedeli", description: "Birkaç hafta önce aileyle verdiğin kararın sonuçlandı. Hem yakınların hem kariyer hedeflerin bu görüşmeden etkilenecek.", choices: [{ title: "Aileyle daha fazla zaman ayır", description: "Aile bağını güçlendir, antrenman zamanı kaybı", changes: { family: 4, skill: -1, morale: 2 }, traits: { friendBond: 3 } }, { title: "Kariyere odaklanmayı şeffafça açıkla", description: "Stres azalsa da aile bağında mesafe", changes: { stress: -2, coachTrust: 1, family: -2 }, traits: { friendBond: -2 } }, { title: "Dengeli haftalık plan öner", description: "Orta yol; moral ve uyum dengede", changes: { family: 1, chem: 1, morale: 1 } }] },
@@ -747,7 +747,8 @@ const STORY_EVENTS = [
   { id: "referee-followup", title: "Hakem suçlamanın büyük maç sonucu", description: "Önceki hakem eleştirilerin önemli maçta disiplin kararıyla geri dönüyor.", choices: [{ title: "Sorumluluğu kabul et ve sakin kal", description: "Disiplin cezası hafifler", changes: { mental: 2, coachTrust: 2 }, traits: { refereeRespect: 2 } }, { title: "Kararı yeniden tartış", description: "Taraftar desteği artar, ceza riski yükselir", changes: { fanLove: 3, stress: 3 }, traits: { refereeRespect: -2 } }, { title: "Kulüp hukukuna başvur", description: "Yönetim desteği, uzun bekleme", changes: { presidentOpinion: 2, stress: 1 } }] },
   { id: "boot-followup", title: "İlk krampon anlaşmasının ikincil etkisi", description: "İlk sponsor anlaşmanın yıllar sonra genç oyunculara örnek gösteriliyor.", choices: [{ title: "Gençlere kendi hikâyeni anlat", description: "Taraftar sevgisi ve liderlik artar", changes: { fanLove: 3, mental: 2 }, traits: { leadership: 1 } }, { title: "Yeni anlaşma için pazarlık yap", description: "Gelir ve şöhret artar, baskı da yükselir", changes: { money: 500, fame: 3, stress: 2 } }, { title: "Markayı reddedip bağımsız kal", description: "İtibar kazanır, gelir kaybolur", changes: { money: -300, presidentOpinion: 1 }, traits: { contractAwareness: 1 } }] },
   { id: "captain-followup", title: "Kaptanlık kararının takımla yüzleşmesi", description: "Kaptanlıkta verdiğin liderlik kararı, aynı kadroda kalan oyuncuların güvenini yeniden sınıyor.", choices: [{ title: "Takım toplantısını sen yönlendir", description: "Uyum ve liderlik artar", changes: { chem: 4, coachTrust: 2 }, traits: { leadership: 2 } }, { title: "Pazubendi yaşlı oyuncuya bırak", description: "Moral dengesi, liderlik algısı düşer", changes: { morale: 1, chem: -1 }, traits: { leadership: -1 } }, { title: "Bireysel sorumluluk planı kur", description: "Stres azalır, forma şansı artar", changes: { mental: 2, coachTrust: 1, stress: -2 } }] },
-  { id: "training-followup", title: "Zayıf ayağa yapılan yatırım", description: "Zayıf ayağını geliştirmek için verdiğin karar, kritik maçta yeni bir fırsat yaratıyor.", choices: [{ title: "Zayıf ayakla şut dene", description: "Yüksek risk, teknik gelişim", changes: { skill: 2, stress: 2 }, traits: { weakFoot: 1 } }, { title: "Güçlü ayağını kullan", description: "Güvenli çözüm, gelişim yavaşlar", changes: { morale: 1, coachTrust: 1 } }, { title: "Pasla takım arkadaşını öne çıkar", description: "Uyum artar, asist ihtimali yükselir", changes: { chem: 3, mental: 1 } }] }
+  { id: "training-followup", title: "Zayıf ayağa yapılan yatırım", description: "Zayıf ayağını geliştirmek için verdiğin karar, kritik maçta yeni bir fırsat yaratıyor.", choices: [{ title: "Zayıf ayakla şut dene", description: "Yüksek risk, teknik gelişim", changes: { skill: 2, stress: 2 }, traits: { weakFoot: 1 } }, { title: "Güçlü ayağını kullan", description: "Güvenli çözüm, gelişim yavaşlar", changes: { morale: 1, coachTrust: 1 } }, { title: "Pasla takım arkadaşını öne çıkar", description: "Uyum artar, asist ihtimali yükselir", changes: { chem: 3, mental: 1 } }] },
+  { id: "warrior-opportunity", title: "Dakikalarını sahada kazan", description: "Teknik ekip, önündeki maçlarda daha fazla sorumluluk alabileceğini düşünüyor. Bu şansın devamı, maç içindeki kararlarına ve istikrarına bağlı.", requirements: ["lower-league-warrior"], choices: [{ title: "Daha fazla süre iste", description: "Hoca güveni artar; maç yükünü daha iyi yönetmen gerekir", changes: { coachTrust: 3, morale: 1, fatigue: 2 }, scenarioPath: "earn-minutes" }, { title: "Takım oyununa yatırım yap", description: "Uyum ve oyun bilgisi gelişir; scoutların ilgisi zamanla oluşur", changes: { chem: 3, mental: 2, fatigue: -1 }, traits: { tacticalFit: 1 }, scenarioPath: "study-system" }] }
 ];
 const PAGES = {
   dashboard: "GENEL BAKIŞ", week: "HAFTALIK PLAN", match: "MAÇ MERKEZİ",
@@ -859,7 +860,8 @@ function applySkillGain(baseGain, multiplier = 1) {
 function plannedSkillGain(planId) {
   const plan = PLAN_LIBRARY.find(item => item.id === planId);
   if (!plan) return 0;
-  const bonus = state.start === "wonderkid" && ["training", "skills"].includes(planId) ? 1.2 : 1;
+  const bonus = (state.start === "wonderkid" && ["training", "skills"].includes(planId) ? 1.2 : 1) *
+    scenarioTrainingMultiplier();
   let gain = scaledSkillGain(plan.skill) * bonus;
   if (["training", "skills"].includes(planId)) {
     const focus = TRAINING_FOCI.find(item => item.id === state.trainingFocus) || TRAINING_FOCI[0];
@@ -980,7 +982,21 @@ const ENTERTAINMENT_ASSETS = [
 function vehicleDetails(id) { return VEHICLES.find(vehicle => vehicle.id === id) || null; }
 
 const CAREER_ARCHETYPES = window.CareerData.CAREER_ARCHETYPES;
+const CAREER_SCENARIO_PROFILES = window.CareerData.CAREER_SCENARIO_PROFILES;
 const ACHIEVEMENTS = window.CareerData.ACHIEVEMENTS;
+const createScenarioState = window.CareerData.createScenarioState;
+const normalizeScenarioState = window.CareerData.normalizeScenarioState;
+const updateScenarioAfterMatch = window.CareerData.updateScenarioAfterMatch;
+function activeCareerScenarioProfile() {
+  return CAREER_SCENARIO_PROFILES[state.start] || CAREER_SCENARIO_PROFILES.wonderkid;
+}
+function activeCareerScenarioPath() {
+  return activeCareerScenarioProfile().paths[state.careerScenario?.path] || {};
+}
+function scenarioTrainingMultiplier() {
+  const profile = activeCareerScenarioProfile();
+  return clamp(profile.trainingMultiplier + (activeCareerScenarioPath().trainingMultiplier || 0), 0.9, 1.1);
+}
 const NEWS_HEADLINES = [
   { id: "studio-three-years", category: "Spor Programı", title: "Gece masasında yine Avrupa hesabı", text: "Eski futbolcular genç oyuncuların gelişim takvimini tartışırken yorumcuların biri üç yıla Avrupa tahmini yaptı." },
   { id: "studio-old-days", category: "Spor Programı", title: "Eski kaptandan nostaljik kıyas", text: "Program yorumcusu, bugünün gençlerinin daha fazla maç ve daha az dinlenme arasında sıkıştığını söyledi." },
@@ -1022,13 +1038,14 @@ function freshState() {
     inventory: [], equipped: { boot: null, accessory: null, outfit: null, grooming: null }, appearance: { street: "Mahalle stili", match: "Kulüp forması", grooming: "Klasik mahalle berberi" },
     home: null, car: null, entertainment: null, carCondition: 100, carMirrorBroken: false, deliveryShiftWeek: 0, motorVlogWeek: 0, dietitianWeeks: 0, consumableUseWeeks: {},
     debt: 0, debtWeeks: 0, postWeek: 0, supportCommunityWeek: 0, psychSessionWeek: 0, backupReminderWeek: 0, firstGuideDismissed: false, investments: { assets: [], history: [], realizedProfit: 0, sponsorAllocationPercent: 0, milestones: [], postCareerYears: 0, lastMarketNewsWeek: 0 }, injury: null, selectedPlan: null, lastPlan: null, planSkipped: false, trainingStreak: 0, trainingFocus: "dribbling", socialStreak: 0, planHistory: [],
-    pendingEvents: [], recentNews: [], newsArchive: [], usedNews: [], recentComments: [], match: null, matchPlayed: false, leagueMatchPlayed: false, cupMatchPlayed: false, matchPlayMode: "interactive", matchSpeed: "normal", eventCooldown: 0, firstGuideDismissed: false, rivalComparisonWeek: 0, careerRival: null, weekPlans: [], mediaFollowers: 0,
+    pendingEvents: [], recentNews: [], newsArchive: [], usedNews: [], recentComments: [], match: null, lastMatchStartingConfidence: null, matchPlayed: false, leagueMatchPlayed: false, cupMatchPlayed: false, matchPlayMode: "interactive", matchSpeed: "normal", eventCooldown: 0, firstGuideDismissed: false, rivalComparisonWeek: 0, careerRival: null, weekPlans: [], mediaFollowers: 0,
     agent: null, agentOffer: false, agentDeclined: false, marketValue: 0, sponsorIncome: 0, sponsorOffer: null, activeSponsor: null, sponsorCooldownUntil: 0,
     nationalInvite: null, nationalCaps: 0, nationalTournaments: 0,
     captain: false, captainTalkWeek: 0, yellowCards: 0, yellowCardsCareer: 0, suspensionMatches: 0, coachProfile: null, teammates: [], achievements: [], loanOffer: false, loan: null,
     chronicInjury: null, returnFear: false, familyVisitCooldown: 0, communitySupport: 0,
-    recentHighlightIds: [], recentHighlightSourceIds: [], recentLiveCommentaryTexts: [], recentLiveSurpriseCategories: [],
+    recentMatchRatings: [], recentHighlightIds: [], recentHighlightSourceIds: [], recentLiveCommentaryTexts: [], recentLiveSurpriseCategories: [],
     storyEvent: null, storyHistory: [], pendingStoryFollowUps: [], decisionMemory: [],
+    careerScenario: createScenarioState("wonderkid"),
     matchAwards: [], opponentMemory: {}, oldClubRelations: {}, clubHistory: [],
     careerMoments: [], careerRecords: {}, teamMorale: 55, fanReputation: 50, seasonStory: null,
     agentTrust: 55, teammateRivalries: {}, opponentRivalries: {}, careerGoalStreak: 0, careerLongestGoalStreak: 0,
@@ -1131,6 +1148,24 @@ function migrateSavedCareer(saved) {
         : {}
     };
     else if (version === 2) migrated = { ...migrated, saveVersion: 3 };
+    else if (version === 3) {
+      const profileId = migrated.start || migrated.storyTraits?.archetype;
+      migrated = {
+        ...migrated,
+        saveVersion: 4,
+        careerScenario: {
+          ...createScenarioState(profileId),
+          initialContactsApplied: true
+        }
+      };
+    }
+    else if (version === 4) migrated = {
+      ...migrated,
+      saveVersion: 5,
+      lastMatchStartingConfidence: [65, 70, 75, 80, 85].includes(migrated.lastMatchStartingConfidence)
+        ? migrated.lastMatchStartingConfidence
+        : null
+    };
     else return null;
     version = migrated.saveVersion;
   }
@@ -1352,6 +1387,7 @@ function restoreState(parsed) {
       CLUB_LEAGUE_DATA[parsed.player.country] ? parsed.player.country : null,
     contract: { ...defaults.contract, ...(parsed.contract || {}) },
     storyTraits: { ...defaults.storyTraits, ...savedTraits, archetype },
+    careerScenario: normalizeScenarioState(parsed.careerScenario, archetype),
     storyEvent: STORY_EVENTS.find(event => event.id === savedStoryId) || null,
     storyHistory: Array.isArray(parsed.storyHistory) ? parsed.storyHistory.filter(id => STORY_EVENTS.some(event => event.id === id)) : [],
     careerStage: (!parsed.careerStage || parsed.careerStage === "amateur")
@@ -1360,6 +1396,9 @@ function restoreState(parsed) {
     stageMatches: Number.isInteger(parsed.stageMatches) ? parsed.stageMatches : parsed.matches || 0,
     stageRatingTotal: Number.isFinite(parsed.stageRatingTotal) ? parsed.stageRatingTotal : parsed.ratingTotal || 0,
     weekPlans: Array.isArray(parsed.weekPlans) ? parsed.weekPlans.slice(0, 4) : [],
+    recentMatchRatings: Array.isArray(parsed.recentMatchRatings)
+      ? parsed.recentMatchRatings.filter(rating => Number.isFinite(rating) && rating >= 4.5 && rating <= 10).slice(-5)
+      : [],
     recentHighlightIds: Array.isArray(parsed.recentHighlightIds)
       ? parsed.recentHighlightIds.filter(id => typeof id === "string").slice(-MAX_RECENT_HIGHLIGHTS)
       : [],
@@ -1376,6 +1415,7 @@ function restoreState(parsed) {
       ? parsed.seasonHistory.filter(season => season && typeof season === "object" && !Array.isArray(season)).slice(-40)
       : []
   };
+  if (!parsed.careerScenario) state.careerScenario.initialContactsApplied = true;
   state.trainingFocus = TRAINING_FOCI.some(focus => focus.id === parsed.trainingFocus)
     ? parsed.trainingFocus
     : defaults.trainingFocus;
@@ -1483,7 +1523,13 @@ function restoreState(parsed) {
   state.opponentRivalries = parsed.opponentRivalries && typeof parsed.opponentRivalries === "object" ? parsed.opponentRivalries : {};
   state.careerGoalStreak = Math.max(0, Number(parsed.careerGoalStreak) || 0);
   state.careerLongestGoalStreak = Math.max(state.careerGoalStreak, Number(parsed.careerLongestGoalStreak) || 0);
+  state.lastMatchStartingConfidence = [65, 70, 75, 80, 85].includes(parsed.lastMatchStartingConfidence)
+    ? parsed.lastMatchStartingConfidence
+    : null;
   state.match = parsed.match && typeof parsed.match === "object" ? parsed.match : null;
+  if (state.match && Number.isFinite(state.match.confidence)) {
+    state.match.confidence = Math.round(clamp(state.match.confidence));
+  }
   if (state.match && state.match.phase === "live" && !Array.isArray(state.match.moments)) {
     state.match.moments = state.match.highlight ? [state.match.highlight.minute] : [];
     state.match.momentIndex = 0;
@@ -1511,7 +1557,7 @@ function restoreState(parsed) {
     match.scoreFor = Math.max(0, Number.isFinite(match.scoreFor) ? Math.floor(match.scoreFor) : 0);
     match.scoreAgainst = Math.max(0, Number.isFinite(match.scoreAgainst) ? Math.floor(match.scoreAgainst) : 0);
     match.momentum = Number.isFinite(match.momentum) ? Math.max(-100, Math.min(100, match.momentum)) : 0;
-    match.confidence = Number.isFinite(match.confidence) ? clamp(match.confidence) : 50;
+    match.confidence = Number.isFinite(match.confidence) ? Math.round(clamp(match.confidence)) : 50;
     match.atmosphere = Number.isFinite(match.atmosphere) ? clamp(match.atmosphere, 0, 100) : calculateMatchAtmosphere(match);
     match.riskChoices = Math.max(0, Number.isFinite(match.riskChoices) ? Math.floor(match.riskChoices) : 0);
     match.rivalMemory = match.rivalMemory && typeof match.rivalMemory === "object" ? match.rivalMemory : null;
@@ -2391,6 +2437,14 @@ function ensureLivingCoachAndTeammates() {
       rosterClub !== clubName) {
     state.teammates = createTeamRoster(clubName, state.season);
   }
+  if (state.player && state.careerScenario && !state.careerScenario.initialContactsApplied) {
+    const offsets = activeCareerScenarioProfile().starting.teammateBondOffsets || [];
+    state.teammates.forEach((teammate, index) => {
+      const offset = Number(offsets[index]) || 0;
+      teammate.bond = clamp((Number(teammate.bond) || 55) + offset);
+    });
+    state.careerScenario.initialContactsApplied = true;
+  }
 }
 function unlockAchievement(id) {
   if (!ACHIEVEMENTS.some(item => item.id === id)) return false;
@@ -3136,9 +3190,11 @@ function adjustMatchCoachTrust(match, amount) {
 function currentSquadRole() {
   if (!state.pro && !state.professionalAcademy) return "starter";
   if (state.contract?.starterGuaranteed) return "starter";
-  if (state.coachTrust < 50 || state.stats.energy < 35 || state.stats.fatigue >= 85) return "bench";
+  const form = Number.isFinite(Number(state.stats.form)) ? Number(state.stats.form) : 72;
+  if (state.coachTrust < 50 || state.stats.energy < 35 || state.stats.fatigue >= 85 || form < 42) return "bench";
   const strongTeammateBond = teammateBondAverage() >= 70;
-  if ((state.coachTrust >= 75 || strongTeammateBond && state.coachTrust >= 73) &&
+  const starterTrustThreshold = form < 55 ? 80 : 75;
+  if ((state.coachTrust >= starterTrustThreshold || strongTeammateBond && state.coachTrust >= starterTrustThreshold - 2) &&
       state.stats.energy >= 50 && state.stats.fatigue < 75) return "starter";
   return "rotation";
 }
@@ -3211,8 +3267,12 @@ function renderStoryEvent() {
 function renderStoryProfile() {
   const traits = state.storyTraits;
   const archetype = CAREER_ARCHETYPES[state.start] || CAREER_ARCHETYPES.wonderkid;
+  const scenarioProfile = activeCareerScenarioProfile();
+  const scenarioPath = activeCareerScenarioPath();
   const details = [
     ["Başlangıç arketipi", archetype.name],
+    ["Başlangıç motivasyonu", scenarioProfile.motivation],
+    ["Kariyer yaklaşımı", scenarioPath.label || "Maçların ve kararlarınla şekilleniyor"],
     ["Başlangıç kulüp rotası", traits.careerStartRoute || "Oyuncu tarafından seçildi"],
     ["Mevcut OVR / potansiyel tavanı", `${Math.round(state.stats.skill)} / ${Math.round(traits.potentialCap || traits.potential)}`],
     ["Zayıf ayak", `${traits.weakFoot}/5`],
@@ -3441,7 +3501,9 @@ function renderMatch() {
   let content = "";
   if (match && match.phase === "live" && match.highlight) {
     const highlight = match.highlight;
-    content = `<div class="panel match-event"><div class="eyebrow">${highlight.minute}. DAKİKA · ${highlight.eventType === "teammate" ? "TAKIM ARKADAŞI ETKİLEŞİMİ" : "KRİTİK AN"} · ${matchMomentPeriod(match)}</div><div class="match-context">SKOR ${match.scoreFor}-${match.scoreAgainst} · RAKİP ${escapeHtml(teamLabel(match.opponent))}</div><h3>${escapeHtml(highlight.title)}</h3><p>${escapeHtml(highlight.description)}</p>${match.lastDecisionResult ? `<div class="decision-result-card"><strong>${escapeHtml(match.lastDecisionResult)}</strong></div>` : ""}<div class="choice-grid">${highlight.choices.map((choice, index) => `<button class="choice-button" data-match-choice="${index}"><strong>${escapeHtml(choice.title)}</strong><small>${escapeHtml(choice.description)}</small><small class="decision-probability">${escapeHtml(choiceProbabilityLabel(choice))}</small></button>`).join("")}</div>${dynamicsPanel}</div>${mentalityPanel}`;
+    const decisionTier = highlight.decisionTier || matchDecisionTier(highlight, match);
+    const decisionLabel = matchDecisionTierLabel(decisionTier);
+    content = `<div class="panel match-event decision-${decisionTier}" data-decision-tier="${decisionTier}"><div class="eyebrow">${highlight.minute}. DAKİKA · ${decisionLabel} · ${matchMomentPeriod(match)}</div><div class="match-context">SKOR ${match.scoreFor}-${match.scoreAgainst} · RAKİP ${escapeHtml(teamLabel(match.opponent))}</div><h3>${escapeHtml(highlight.title)}</h3><p>${escapeHtml(highlight.description)}</p>${match.lastDecisionResult ? `<div class="decision-result-card"><strong>${escapeHtml(match.lastDecisionResult)}</strong></div>` : ""}<div class="choice-grid">${highlight.choices.map((choice, index) => `<button class="choice-button" data-match-choice="${index}"><strong>${escapeHtml(choice.title)}</strong><small>${escapeHtml(choice.description)}</small><small class="decision-probability" title="${escapeHtml(choiceProbabilityLabel(choice))}">${escapeHtml(compactChoiceProbabilityLabel(choice, decisionTier))}</small></button>`).join("")}</div>${dynamicsPanel}</div>${mentalityPanel}`;
   } else if (match && match.phase === "live" && match.pendingSubstitution) {
     content = `<div class="panel match-event"><div class="eyebrow">${match.entryMinute}′ · OYUNA GİRİŞ</div><div class="match-context">SKOR ${match.scoreFor}-${match.scoreAgainst} · RAKİP ${escapeHtml(teamLabel(match.opponent))}</div><h3>${match.startingRole === "bench" ? "Yedek kulübesinden sahaya giriyorsun" : "Rotasyon oyuncusu olarak maça giriyorsun"}</h3><p>İlk bölümü yedek kulübesinden izledin. Takımın maç akışı aşağıda; şimdi sahaya çıkıp kritik anlara dahil olabilirsin.</p>${dynamicsPanel}<div class="match-log">${match.log.slice(0, 5).map(item => `<div class="log-item"><span>${escapeHtml(item.text)}</span><strong>${escapeHtml(item.value)}</strong></div>`).join("")}</div><div class="action-row"><button class="button button-primary" id="substitution-entry">${match.entryMinute}′ OYUNA GİR</button></div></div>${mentalityPanel}`;
   } else if (isLive && match.teamCommunication) {
@@ -3517,7 +3579,7 @@ function renderMatch() {
 }
 function renderMatchDynamics(match) {
   const momentum = Math.max(-100, Math.min(100, Number.isFinite(match.momentum) ? match.momentum : 0));
-  const confidence = Math.max(0, Math.min(100, Number.isFinite(match.confidence) ? match.confidence : 50));
+  const confidence = Math.round(Math.max(0, Math.min(100, Number.isFinite(match.confidence) ? match.confidence : 50)));
   const momentumBand = matchMomentumBand(momentum);
   const momentumLabel = momentum >= 15 ? "Takımımız baskı kuruyor" :
     momentum <= -15 ? "Rakip baskı kuruyor" : "Oyun dengede";
@@ -4617,6 +4679,7 @@ function initStartDialog() {
       return;
     }
 
+    state = freshState();
     const age = 17;
     state.player = { name, age, country: selectedClubCountry };
     state.country = selectedClubCountry;
@@ -4708,8 +4771,27 @@ function initStartDialog() {
     state.stats.streetRating = 12;
     state.stats.resilience = start === "broken-captain" ? 68 : start === "lower-league-warrior" ? 84 : 78;
     state.stats.form = start === "broken-captain" ? 60 : 70;
+    const scenarioProfile = CAREER_SCENARIO_PROFILES[start];
+    Object.entries(scenarioProfile.starting.stats).forEach(([key, amount]) => {
+      if (Object.prototype.hasOwnProperty.call(state.stats, key)) state.stats[key] = clamp(state.stats[key] + amount);
+    });
+    state.coachTrust = clamp(state.coachTrust + scenarioProfile.starting.coachTrust);
+    state.fanLove = clamp(state.fanLove + scenarioProfile.starting.fanLove);
+    state.mediaFollowers = Math.max(0, scenarioProfile.starting.mediaFollowers || 0);
     state.marketValue = Math.round(2500000 + state.stats.skill * 180000 + state.stats.fame * 90000);
-    state.money = tier >= 4 ? 6000 : 3500;
+    state.money = Math.max(0, (tier >= 4 ? 6000 : 3500) + scenarioProfile.starting.money);
+    state.careerScenario = createScenarioState(start);
+    state.pendingStoryFollowUps = [{
+      id: scenarioProfile.openingEvent,
+      weeks: 1,
+      seasons: 0,
+      chance: 1,
+      source: CAREER_ARCHETYPES[start].name
+    }];
+    state.storyHistory = [];
+    state.decisionMemory = [];
+    state.careerMoments = [];
+    state.careerRecords = {};
     state.season = 1;
     state.transferOffer = null;
     setupLeague(state.club, "professional", "U19");
@@ -4753,14 +4835,39 @@ function storyRequirementMet(requirement) {
   if (requirement === "teammate-bond") return teammateBondAverage() >= 70;
   return false;
 }
+function storyEventWeight(event) {
+  const profile = activeCareerScenarioProfile();
+  const scenario = state.careerScenario || createScenarioState(state.start);
+  let weight = Number(profile.eventWeights[event.id]) || Number(event.weight) || 1;
+  if (event.id === "wonderkid-pressure") {
+    weight *= 0.6 + scenario.pressure / 100;
+  } else if (event.id === "broken-captain-load" || event.id === "broken-captain-doubt") {
+    weight *= 0.6 + (state.stats.fatigue / 100) * 0.8 + (100 - state.stats.energy) / 250;
+  } else if (event.id === "warrior-opportunity") {
+    weight *= 0.8 + Math.min(0.8, scenario.strongMatches * 0.12);
+  } else if (event.id === "super-sub" && state.coachTrust < 55) {
+    weight *= 1.5;
+  } else if (event.id === "teammate-legacy") {
+    weight *= 0.75 + teammateBondAverage() / 200;
+  }
+  return clamp(weight, 0, 20);
+}
 function queueStoryEvent() {
-  if (state.storyEvent || state.careerRetired || gameRandom() >= 0.22) return;
+  if (state.storyEvent || state.careerRetired || state.injury || state.transferOffer ||
+      state.nationalInvite || state.pendingPressConference || gameRandom() >= 0.22) return;
   const eligible = STORY_EVENTS.filter(event =>
     !state.storyHistory.slice(-12).includes(event.id) &&
     (event.id !== "position-evolution" || state.position !== "Kaleci") &&
-    (!event.requirements || event.requirements.every(storyRequirementMet))
+    (!event.requirements || event.requirements.every(storyRequirementMet)) &&
+    storyEventWeight(event) > 0
   );
-  if (eligible.length) state.storyEvent = eligible[randomInt(0, eligible.length - 1)];
+  if (!eligible.length) return;
+  const totalWeight = eligible.reduce((total, event) => total + storyEventWeight(event), 0);
+  let draw = gameRandom() * totalWeight;
+  state.storyEvent = eligible.find(event => {
+    draw -= storyEventWeight(event);
+    return draw < 0;
+  }) || eligible[eligible.length - 1];
 }
 function ensureCareerMemory() {
   state.careerMoments = Array.isArray(state.careerMoments) ? state.careerMoments : [];
@@ -4929,6 +5036,30 @@ function applyCareerMatchEffects(match, won) {
     "Performans Dosyası"
   );
 }
+function updateCareerScenarioFromMatch(match) {
+  const previous = state.careerScenario || createScenarioState(state.start);
+  const updated = updateScenarioAfterMatch(previous, match, state.start);
+  const milestones = updated.milestones;
+  if (previous.strongMatches < 2 && updated.strongMatches >= 2 &&
+      !milestones.includes("first-strong-run")) {
+    milestones.push("first-strong-run");
+    recordCareerMoment(
+      "İstikrarın fark edildi",
+      `${activeCareerScenarioProfile().motivation}. Son maçların yeni fırsatların önünü açabilir.`,
+      "Kariyer gelişimi"
+    );
+  }
+  if (previous.poorMatches < 2 && updated.poorMatches >= 2 &&
+      !milestones.includes("first-difficult-run")) {
+    milestones.push("first-difficult-run");
+    recordCareerMoment(
+      "Zor bir dönemden geçiyorsun",
+      `${activeCareerScenarioProfile().motivation}. Sonuçların sonraki fırsatların ağırlığını etkileyebilir.`,
+      "Kariyer gelişimi"
+    );
+  }
+  state.careerScenario = updated;
+}
 function createSeasonStory() {
   ensureCareerMemory();
   const rankPressure = state.standings?.length
@@ -5050,7 +5181,16 @@ function resolveStoryChoice(index) {
     if (typeof choice.set.returnToRoots === "boolean") state.storyTraits.returnToRoots = choice.set.returnToRoots;
     if (typeof choice.set.injuryRisk === "boolean") state.storyTraits.injuryRisk = choice.set.injuryRisk;
   }
+  if (choice.scenarioPath &&
+      Object.prototype.hasOwnProperty.call(activeCareerScenarioProfile().paths, choice.scenarioPath)) {
+    state.careerScenario.path = choice.scenarioPath;
+  }
   if (choice.set?.returnToRoots) unlockAchievement("return-to-roots");
+  recordCareerMoment(
+    event.title,
+    `${choice.title} · ${activeCareerScenarioProfile().motivation}`,
+    "Kariyer hikâyesi"
+  );
   const followUpMap = {
     "family-home": { id: "family-followup", seasons: 0, chance: 0.72 },
     "old-friends": { id: "friend-followup", seasons: 0, chance: 0.68 },
@@ -5097,7 +5237,8 @@ function applyPlan(id) {
   state.trainingStreak = ["training", "skills"].includes(id) ? state.trainingStreak + 1 : 0;
   const socialFocus = ["social", "cafe", "friends"].includes(id);
   state.socialStreak = socialFocus ? state.socialStreak + 1 : 0;
-  const trainingBonus = state.start === "wonderkid" && ["training", "skills"].includes(id) ? 1.2 : 1;
+  const trainingBonus = (state.start === "wonderkid" && ["training", "skills"].includes(id) ? 1.2 : 1) *
+    scenarioTrainingMultiplier();
   const basePlanSkill = plan.skill;
   applySkillGain(basePlanSkill, trainingBonus);
   if (["training", "skills"].includes(id)) {
@@ -5330,7 +5471,7 @@ function enterMatchAsSubstitute() {
   match.criticalMomentCount = count;
   match.teamInteractionCount = teamInteractionCount;
   match.maxCriticalMoments = totalMoments;
-  match.moments = createCriticalMomentSchedule(totalMoments, state.stats.energy, match.mentality, match.entryMinute);
+  match.moments = createCriticalMomentSchedule(totalMoments, state.stats.energy, match.mentality, match.entryMinute, match);
   match.momentTypes = createMatchMomentTypes(match.moments.length, teamInteractionCount);
   match.momentSecondOffsets = createCriticalMomentSecondOffsets(match.moments);
   match.momentIndex = 0;
@@ -5435,6 +5576,17 @@ function beginMatch() {
   const playerRating = Number.isFinite(Number(state.lastRating))
     ? Number(state.lastRating) * 10
     : Number(state.stats.streetRating) || 50;
+  const startingConfidence = LeagueSimulation.startingMatchConfidence({
+    morale: state.stats.morale,
+    form: state.stats.form,
+    stress: state.stats.stress,
+    composure: playerMatchComposure(),
+    coachTrust: state.coachTrust,
+    fanSupport: state.fanLove,
+    previousConfidence: state.lastMatchStartingConfidence,
+    random: gameRandom
+  });
+  state.lastMatchStartingConfidence = startingConfidence;
   state.match = {
     phase: "live", competition: activeCupMatch ? "cup" : "league",
     competitionId, home: teamResult.home, away: teamResult.away,
@@ -5484,7 +5636,7 @@ function beginMatch() {
     moments: [], momentIndex: 0, lastEventMinute: startingRole === "starter" ? 0 : 65,
     startingEnergy: state.stats.energy, usedHighlightIds: [], usedHighlightSourceIds: [],
     assistMinutes: [], goalMinutes: [], derbyStress,
-    momentum: 0, confidence: 50, playMode: state.matchPlayMode, decisionMomentIndices: [],
+    momentum: 0, confidence: startingConfidence, playMode: state.matchPlayMode, decisionMomentIndices: [],
     atmosphere: calculateMatchAtmosphere({ derby, competition: activeCupMatch ? "cup" : "league" }),
     rivalMemory: state.careerRival && teamBaseName(state.careerRival.club) === teamBaseName(opponent)
       ? { playerWins: state.careerRival.playerWins || 0, rivalWins: state.careerRival.rivalWins || 0 }
@@ -5511,7 +5663,7 @@ function beginMatch() {
   state.match.criticalMomentCount = count;
   state.match.teamInteractionCount = teamInteractionCount;
   state.match.maxCriticalMoments = totalMoments;
-  state.match.moments = createCriticalMomentSchedule(totalMoments, state.match.startingEnergy, state.mentality);
+  state.match.moments = createCriticalMomentSchedule(totalMoments, state.match.startingEnergy, state.mentality, 0, state.match);
   state.match.momentTypes = createMatchMomentTypes(state.match.moments.length, teamInteractionCount);
   state.match.momentSecondOffsets = createCriticalMomentSecondOffsets(state.match.moments);
   configureMatchDecisionMoments(state.match);
@@ -5748,17 +5900,44 @@ function samplePoisson(lambda) {
   } while (product > threshold && count < 100);
   return count - 1;
 }
-function criticalScoringChance(effect) {
-  const scenarioId = matchScenarioId(state.match?.highlight);
+function playerMatchComposure() {
+  const mental = Number.isFinite(Number(state.stats?.mental)) ? clamp(Number(state.stats.mental)) : 50;
+  const traitComposure = Number(state.storyTraits?.composure);
+  const scenarioPressure = Number(state.careerScenario?.pressure) || 50;
+  return clamp(
+    (mental + (Number.isFinite(traitComposure) && traitComposure > 0 ? clamp(traitComposure) : mental)) / 2 +
+      activeCareerScenarioProfile().pressureComposure +
+      (activeCareerScenarioPath().pressureComposure || 0) -
+      (scenarioPressure - 50) * 0.035
+  );
+}
+function matchPsychologicalContext(match = state.match) {
+  return {
+    confidence: match?.confidence,
+    stress: state.stats?.stress,
+    morale: state.stats?.morale,
+    composure: playerMatchComposure(),
+    pressure: LeagueSimulation.matchPressureLevel(match || {}),
+    coachTrust: state.coachTrust,
+    fanSupport: state.fanLove,
+    mediaAttention: state.stats?.fame,
+    personality: state.personality
+  };
+}
+function criticalScoringChance(effect, match = state.match, choice = null) {
+  const scenarioId = matchScenarioId(match?.highlight);
+  const psychology = matchPsychologicalContext(match);
+  const applyPsychology = chance => LeagueSimulation.applyPsychologicalScoringModifier(chance, psychology);
   if (scenarioId === "forward-penalty") {
-    return effect === "panenka" ? 0.70 : PLAYER_PENALTY_CONVERSION_RATE;
+    return applyPsychology(effect === "panenka" ? 0.70 : PLAYER_PENALTY_CONVERSION_RATE);
   }
   if (scenarioId === "defender-goalline") {
-    return effect === "block" ? 0.16 : 0.10;
+    return applyPsychology(effect === "block" ? 0.16 : 0.10);
   }
   const isAssist = effect === "pass";
   const isDirectGoal = ["finish", "power", "panenka"].includes(effect);
   if (!isAssist && !isDirectGoal) return 0;
+  const selectedChoice = choice || match?.highlight?.choices?.find(option => option.effect === effect);
   const relevantRating = isAssist ? state.stats.mental : state.stats.speed;
   const chance = LeagueSimulation.playerScoringChance({
     skill: state.stats.skill,
@@ -5766,9 +5945,20 @@ function criticalScoringChance(effect) {
     form: state.stats.form,
     energy: state.stats.energy,
     fatigue: state.stats.fatigue,
-    assist: isAssist
+    assist: isAssist,
+    psychology,
+    opportunity: {
+      effect,
+      scenarioId,
+      shotQuality: selectedChoice?.shotQuality ?? match?.highlight?.shotQuality,
+      opponentDefense: match?.opponentDefense,
+      opponentStrength: match?.opponentStrength,
+      teamChemistry: match?.teamChemistry,
+      position: state.position,
+      assist: isAssist
+    }
   });
-  const momentum = state.match && Number.isFinite(state.match.momentum) ? state.match.momentum : 0;
+  const momentum = match && Number.isFinite(match.momentum) ? match.momentum : 0;
   return LeagueSimulation.applyMomentumToScoringChance(chance, momentum, isAssist ? 0.18 : 0.2);
 }
 function matchScenarioId(highlight = state.match?.highlight) {
@@ -5787,7 +5977,8 @@ function criticalConcessionChance(effect) {
 function calculateHighlightSuccessChance(choice, match = state.match) {
   if (!choice || !match || !match.highlight) return 0.5;
   const boot = state.equipped.boot ? getItem(state.equipped.boot) : null;
-  let successChance = 0.48 + state.stats.skill / 100 * 0.28 + state.stats.morale / 550 - state.stats.fatigue / 300;
+  let successChance = 0.48 + state.stats.skill / 100 * 0.28 +
+    65 / 550 + (state.stats.morale - 65) / 1200 - state.stats.fatigue / 300;
   const scenarioId = matchScenarioId(match.highlight);
   const passTypeSkill = {
     through: match.playerVision,
@@ -5835,12 +6026,17 @@ function calculateHighlightSuccessChance(choice, match = state.match) {
   if (["hold", "pass"].includes(choice.effect) && state.mentality === "controlled") successChance += 0.08;
   if (["finish", "power", "pass"].includes(choice.effect) && state.mentality === "attack") successChance += 0.08;
   if (state.mentality === "attack") successChance -= 0.06;
-  if (match.derby && state.activePerk !== "pressure") successChance -= 0.08;
+  const matchPressure = LeagueSimulation.matchPressureLevel(match);
+  if (match.derby && state.activePerk !== "pressure") successChance -= 0.04 * matchPressure;
   if (match.derby) {
-    const derbyStressPenalty = (state.stats.stress - 55) * 0.0022;
-    const moraleBoost = (state.stats.morale - 65) * 0.0015;
+    let stressSensitivity = 1.25 - playerMatchComposure() / 200;
+    if (state.personality === "Disiplinli") stressSensitivity *= 0.86;
+    else if (state.personality === "Agresif") stressSensitivity *= 1.08;
+    else if (state.personality === "Kibirli" && match.confidence >= 80) stressSensitivity *= 1.12;
+    const derbyStressPenalty = Math.max(0, state.stats.stress - 55) * 0.0007 * matchPressure * stressSensitivity;
+    const moraleBoost = (state.stats.morale - 65) * 0.00045 * matchPressure;
     const chemistryBoost = (state.stats.chem - 65) * 0.001;
-    successChance += moraleBoost + chemistryBoost - Math.max(0, derbyStressPenalty);
+    successChance += moraleBoost + chemistryBoost - derbyStressPenalty;
   }
   if (state.activePerk === "free-kick" && ["power", "finish"].includes(choice.effect)) successChance += 0.2;
   if (state.activePerk === "speed" && choice.effect === "finish") successChance += 0.15;
@@ -5885,17 +6081,17 @@ function choiceProbabilityLabel(choice) {
   }
   const successPercent = Math.round(calculateHighlightSuccessChance(choice) * 100);
   if (["finish", "dribble", "power", "panenka"].includes(effect)) {
-    return `Karar başarısı ≈ %${successPercent} · Gol ihtimali bu başarıdan sonra ≈ %${Math.round(criticalScoringChance(effect) * 100)}.`;
+    return `Karar başarısı ≈ %${successPercent} · Gol ihtimali bu başarıdan sonra ≈ %${Math.round(criticalScoringChance(effect, state.match, choice) * 100)}.`;
   }
   if (effect === "pass") {
-    return `Pas başarısı ≈ %${successPercent} · Asist ihtimali başarılı pastan sonra ≈ %${Math.round(criticalScoringChance(effect) * 100)} · Top kaybında rakip gol riski ≈ %${Math.round(criticalConcessionChance(effect) * 100)}.`;
+    return `Pas başarısı ≈ %${successPercent} · Asist ihtimali başarılı pastan sonra ≈ %${Math.round(criticalScoringChance(effect, state.match, choice) * 100)} · Top kaybında rakip gol riski ≈ %${Math.round(criticalConcessionChance(effect) * 100)}.`;
   }
   if (["block", "tackle", "save", "sweep"].includes(effect)) {
     return `Savunma hamlesi başarısı ≈ %${successPercent} · Başarısızlıkta gol riski ≈ %${Math.round(criticalConcessionChance(effect) * 100)}.`;
   }
   return `Karar başarısı ≈ %${successPercent}.`;
 }
-function criticalMinuteWeight(minute, startingEnergy, mentality) {
+function criticalMinuteWeight(minute, startingEnergy, mentality, scoreDifference = 0, match = null) {
   let weight = minute <= 14 ? 0.38 :
     minute <= 34 ? 1.25 :
     minute <= 44 ? 1.55 :
@@ -5912,29 +6108,40 @@ function criticalMinuteWeight(minute, startingEnergy, mentality) {
   }
   if (startingEnergy >= 75 && minute >= 55 && minute <= 84) weight *= 1.05;
   else if (startingEnergy <= 40) weight *= minute >= 55 ? 1.35 : 0.55;
+  if (minute >= 75 && scoreDifference < 0) weight *= 1.25;
+  else if (minute >= 75 && scoreDifference > 0) weight *= 0.82;
+  if (match?.derby && minute >= 75) weight *= 1.12;
+  if (match?.competition === "cup" && minute >= 75 && Math.abs(scoreDifference) <= 1) weight *= 1.15;
   return weight;
 }
-function createCriticalMomentSchedule(count, startingEnergy, mentality, afterMinute = 0) {
+function createCriticalMomentSchedule(count, startingEnergy, mentality, afterMinute = 0, match = null) {
   const occupied = new Set();
   const moments = [];
   const startMinute = Math.max(1, Math.floor(afterMinute) + 1);
   const availableMinutes = Math.max(0, 91 - startMinute);
   const scheduledCount = Math.min(availableMinutes, Math.max(0, Math.floor(Number(count) || 0)));
+  const gapWeights = Array.from({ length: scheduledCount }, () => 0.35 + gameRandom() * 1.8);
+  const totalGapWeight = gapWeights.reduce((sum, weight) => sum + weight, 0);
+  let accumulatedGapWeight = 0;
+  const currentScoreDifference = match && Number(match.minute) > 0
+    ? (Number(match.scoreFor) || 0) - (Number(match.scoreAgainst) || 0)
+    : (Number(match?.teamScoreFor) || 0) - (Number(match?.teamScoreAgainst) || 0);
   for (let index = 0; index < scheduledCount; index++) {
-    const bucketStart = startMinute + Math.floor(index * availableMinutes / scheduledCount);
-    const bucketEnd = startMinute + Math.floor((index + 1) * availableMinutes / scheduledCount) - 1;
+    const bucketStart = startMinute + Math.floor(accumulatedGapWeight * availableMinutes / totalGapWeight);
+    accumulatedGapWeight += gapWeights[index];
+    const bucketEnd = startMinute + Math.floor(accumulatedGapWeight * availableMinutes / totalGapWeight) - 1;
     let totalWeight = 0;
     const candidates = [];
     for (let minute = bucketStart; minute <= Math.max(bucketStart, bucketEnd); minute++) {
       if (occupied.has(minute)) continue;
-      const weight = criticalMinuteWeight(minute, startingEnergy, mentality);
+      const weight = criticalMinuteWeight(minute, startingEnergy, mentality, currentScoreDifference, match);
       candidates.push({ minute, weight });
       totalWeight += weight;
     }
     if (!candidates.length) {
       for (let minute = startMinute; minute <= 90; minute++) {
         if (occupied.has(minute)) continue;
-        const weight = criticalMinuteWeight(minute, startingEnergy, mentality);
+        const weight = criticalMinuteWeight(minute, startingEnergy, mentality, currentScoreDifference, match);
         candidates.push({ minute, weight });
         totalWeight += weight;
       }
@@ -6082,7 +6289,11 @@ function showNextMatchMoment() {
   const minute = match.moments[match.momentIndex];
   const second = match.momentSecondOffsets[match.momentIndex] || 0;
   const elapsedMinutes = Math.max(0, minute - match.lastEventMinute);
-  const energyDrain = elapsedMinutes * (0.07 + state.stats.fatigue / 900 + (match.mentality === "attack" ? 0.035 : 0));
+  const energyDrain = elapsedMinutes * LeagueSimulation.matchEnergyDrainPerMinute({
+    fatigue: state.stats.fatigue,
+    resilience: state.stats.resilience,
+    mentality: match.mentality
+  });
   state.stats.energy = clamp(state.stats.energy - energyDrain);
   state.stats.fatigue = clamp(state.stats.fatigue + elapsedMinutes * (match.mentality === "attack" ? 0.03 : 0.018));
   match.minute = minute;
@@ -6122,7 +6333,7 @@ function shouldAutoResolveMatchMoment(match) {
 function bestSimulatedChoiceIndex(match) {
   const scoreChoice = choice => {
     const success = calculateHighlightSuccessChance(choice, match);
-    const gain = criticalScoringChance(choice.effect);
+    const gain = criticalScoringChance(choice.effect, match, choice);
     const risk = criticalConcessionChance(choice.effect);
     return success * (0.55 + gain) - (1 - success) * risk;
   };
@@ -6385,8 +6596,11 @@ function completeMatchTimeline() {
     ? clamp((Number(match.entryMinute) || 1) + match.playerMinutes - 1, 1, 90)
     : 90;
   const elapsedMinutes = Math.max(0, playedUntilMinute - match.lastEventMinute);
-  state.stats.energy = clamp(state.stats.energy - elapsedMinutes *
-    (0.07 + state.stats.fatigue / 900 + (match.mentality === "attack" ? 0.035 : 0)));
+  state.stats.energy = clamp(state.stats.energy - elapsedMinutes * LeagueSimulation.matchEnergyDrainPerMinute({
+    fatigue: state.stats.fatigue,
+    resilience: state.stats.resilience,
+    mentality: match.mentality
+  }));
   state.stats.fatigue = clamp(state.stats.fatigue +
     elapsedMinutes * (match.mentality === "attack" ? 0.03 : 0.018));
   applyTeamGoalsThroughMinute(match, 90);
@@ -6407,6 +6621,31 @@ function determineMatchAward(match) {
   if (match.rating >= 8) return "Takımın En İyi Oyuncusu";
   return "Takımın Güvenilir Oyuncusu";
 }
+function matchDecisionTier(highlight, match = state.match) {
+  const scenarioId = String(highlight.sourceId || highlight.id || "").toLowerCase();
+  const minute = Number(highlight.minute) || Number(match?.minute) || 0;
+  const scoreDifference = (Number(match?.scoreFor) || 0) - (Number(match?.scoreAgainst) || 0);
+  const closeLateGame = minute >= 80 && Math.abs(scoreDifference) <= 1;
+  const decisiveScenario = /penalty|dogso|goalline|last-(save|block)|final-attack|handball/.test(scenarioId);
+  const decisiveCupMoment = match?.competition === "cup" && minute >= 75 && Math.abs(scoreDifference) <= 1;
+  if (decisiveScenario || closeLateGame || decisiveCupMoment) return "critical";
+  const contestedScenario = /counter|free-kick|one-on-one|turnover|marking|yellow|referee|rebound/.test(scenarioId);
+  if (highlight.eventType === "teammate" || contestedScenario || (highlight.choices || []).length > 2 ||
+      match?.derby && minute >= 70 && Math.abs(scoreDifference) <= 1) return "medium";
+  return "short";
+}
+function matchDecisionTierLabel(tier) {
+  return tier === "critical" ? "ÖZEL KARAR" : tier === "medium" ? "MAÇ KARARI" : "HIZLI KARAR";
+}
+function compactChoiceProbabilityLabel(choice, tier) {
+  if (tier === "critical") return choiceProbabilityLabel(choice);
+  const fullLabel = choiceProbabilityLabel(choice);
+  if (fullLabel.startsWith("Hakem kararı")) return "Hakem kararı";
+  return `${tier === "medium" ? "Karar" : "Başarı"} ≈ %${Math.round(calculateHighlightSuccessChance(choice) * 100)}`;
+}
+function withMatchDecisionTier(highlight, match) {
+  return { ...highlight, decisionTier: matchDecisionTier(highlight, match) };
+}
 function buildHighlight(minute, energy, mentality) {
   const role = state.position === "Kaleci" ? "Kaleci" : POSITION_ROLES[state.position];
   const allRoleScenarios = MATCH_SCENARIOS[role] || MATCH_SCENARIOS["Hücum"];
@@ -6417,7 +6656,7 @@ function buildHighlight(minute, energy, mentality) {
     const chainedScenario = match.pendingChain;
     match.pendingChain = null;
     rememberMatchScenario(chainedScenario);
-    return {
+    return withMatchDecisionTier({
       ...chainedScenario,
       minute,
       isChained: true,
@@ -6426,37 +6665,37 @@ function buildHighlight(minute, energy, mentality) {
       title: `${match.derby ? "Derbi tansiyonu · " : ""}${formatMatchScenario({ description: chainedScenario.title }, minute)}`,
       description: formatMatchScenario(chainedScenario, minute),
       choices: MatchData.contextualMatchChoices(chainedScenario.choices, match, role)
-    };
+    }, match);
   }
   match.pendingChain = null;
   if (isTeammateMoment) {
     const scenario = drawMatchScenario(roleScenarios);
     const scenarioTitle = formatMatchScenario({ description: scenario.title }, minute);
-    return {
+    return withMatchDecisionTier({
       ...scenario,
       minute,
       eventType: "teammate",
       title: `${match.derby ? "Derbi tansiyonu · " : ""}${scenarioTitle}`,
       description: `${match.derby ? "Takım arkadaşlarınla iletişim kurup doğru koşuyu zamanla. " : ""}${formatMatchScenario(scenario, minute)}`,
       choices: MatchData.contextualMatchChoices(scenario.choices, match, role)
-    };
+    }, match);
   }
   if (energy <= 40) {
     const scenario = drawMatchScenario(LOW_ENERGY_SCENARIOS, roleScenarios);
     const scenarioTitle = formatMatchScenario({ description: scenario.title }, minute);
-    return {
+    return withMatchDecisionTier({
       ...scenario,
       minute,
       eventType: "critical",
       title: `${match.derby ? "Derbi tansiyonu · " : ""}Yorgunluk · ${scenarioTitle}`,
       description: `${match.derby ? "Tribünler ve rakip baskısı gerildi. " : ""}${formatMatchScenario(scenario, minute)}`,
       choices: MatchData.contextualMatchChoices(scenario.choices, match, role)
-    };
+    }, match);
   }
   const scenario = drawMatchScenario(roleScenarios);
   const scenarioTitle = formatMatchScenario({ description: scenario.title }, minute);
   const title = energy >= 75 ? `Enerji yüksek · ${scenarioTitle}` : scenarioTitle;
-  return {
+  return withMatchDecisionTier({
     id: scenario.id,
     sourceId: scenario.sourceId || scenario.id,
     minute,
@@ -6464,7 +6703,7 @@ function buildHighlight(minute, energy, mentality) {
     title: match.derby ? `Derbi tansiyonu · ${title}` : title,
     description: `${match.derby ? "Derbi atmosferinde yüksek tempo ve itiraz riski artıyor. " : ""}${formatMatchScenario(scenario, minute)}`,
     choices: MatchData.contextualMatchChoices(scenario.choices, match, role)
-  };
+  }, match);
 }
 function rememberMatchScenario(scenario) {
   if (!scenario || typeof scenario.id !== "string") return;
@@ -6642,6 +6881,15 @@ function registerYellowCard(match, minute, reason) {
   }
   match.log.unshift({ text: `${eventTime} Sarı kart`, value: reason });
 }
+function applyMatchActionEnergyCost(match, choice) {
+  const energyCost = LeagueSimulation.matchActionEnergyCost(choice.effect, {
+    fatigue: state.stats.fatigue,
+    resilience: state.stats.resilience,
+    passType: choice.passType
+  });
+  state.stats.energy = clamp(state.stats.energy - energyCost);
+  match.playerEnergy = state.stats.energy;
+}
 function resolveHighlight(index) {
   const match = state.match;
   if (!match || !match.highlight) return;
@@ -6654,6 +6902,7 @@ function resolveHighlight(index) {
     (match.highlight.minute >= 70 || choice.effect === "tackle");
   const effect = choice.effect;
   const scenarioId = matchScenarioId(match.highlight);
+  const decisionTier = match.highlight.decisionTier || matchDecisionTier(match.highlight, match);
   const role = state.position === "Kaleci" ? "Kaleci" : POSITION_ROLES[state.position] || "Hücum";
   if (scenarioId === "defender-injury-warning") {
     match.injuryRisk = clamp((Number(match.injuryRisk) || 0) + 0.04 + (Number(choice.injuryRiskDelta) || 0), 0, 0.18);
@@ -6716,6 +6965,7 @@ function resolveHighlight(index) {
     completeMatchTimeline();
     return;
   }
+  applyMatchActionEnergyCost(match, choice);
   if (success) {
     if (effect === "tackle") incrementMatchStat(match, "tackles");
     if (effect === "block") {
@@ -6730,7 +6980,7 @@ function resolveHighlight(index) {
     if (shotEffect) {
       const minute = match.highlight.minute;
       const canScore = match.scoreFor < 6 && match.goals < 6 && !match.goalMinutes.includes(minute);
-      if (canScore && gameRandom() < criticalScoringChance(effect)) {
+      if (canScore && gameRandom() < criticalScoringChance(effect, match, choice)) {
         if (!replaceScheduledTeamGoalWithPlayerGoal(match, minute)) match.scoreFor++;
         match.goals++;
         match.goalMinutes.push(minute);
@@ -6748,7 +6998,7 @@ function resolveHighlight(index) {
     } else if (effect === "pass") {
       incrementMatchStat(match, "passesCompleted");
       const minute = match.highlight.minute;
-      if (match.scoreFor < 6 && match.assists < 6 && gameRandom() < criticalScoringChance(effect) && !match.assistMinutes.includes(minute)) {
+      if (match.scoreFor < 6 && match.assists < 6 && gameRandom() < criticalScoringChance(effect, match, choice) && !match.assistMinutes.includes(minute)) {
         const pendingTeamGoal = match.teamScoreFor > 0;
         if (!pendingTeamGoal) {
           match.scoreFor++;
@@ -6857,7 +7107,8 @@ function resolveHighlight(index) {
     match.clockSeconds);
   const decisionTrustChange = goalScored ? (effect === "pass" ? 3 : 2) :
     success ? (effect === "pass" ? 2 : 1) : (effect === "pass" ? -2 : -1);
-  adjustMatchCoachTrust(match, decisionTrustChange);
+  const trustImpact = decisionTier === "critical" ? 1.5 : decisionTier === "medium" ? 1 : 0.75;
+  adjustMatchCoachTrust(match, Math.round(decisionTrustChange * trustImpact));
   const wasTeammateInteraction = match.highlight.eventType === "teammate";
   const teammateResponse = recordTeammateInteraction(match, choice, success);
   normalizeMatchStatistics(match);
@@ -6869,6 +7120,7 @@ function resolveHighlight(index) {
   match.decisionHistory.push({
     scenarioId,
     effect,
+    decisionTier,
     success,
     passType: choice.passType || null,
     teammateResponse,
@@ -7009,6 +7261,20 @@ function calculateMatchRating(match, minutesPlayed) {
   ));
   return Number(rating.toFixed(1));
 }
+function updateRecentForm(matchRating) {
+  if (!Number.isFinite(matchRating)) return 0;
+  const previousRatings = Array.isArray(state.recentMatchRatings)
+    ? state.recentMatchRatings.filter(rating => Number.isFinite(rating) && rating >= 4.5 && rating <= 10)
+    : [];
+  state.recentMatchRatings = [...previousRatings, clamp(matchRating, 4.5, 10)].slice(-5);
+  const weightedTotal = state.recentMatchRatings.reduce((total, rating, index) =>
+    total + rating * (index + 1), 0);
+  const totalWeight = state.recentMatchRatings.length * (state.recentMatchRatings.length + 1) / 2;
+  const weightedAverage = weightedTotal / totalWeight;
+  const formChange = clamp((weightedAverage - 6.5) * 0.75, -1.5, 1.5);
+  state.stats.form = clamp(state.stats.form + formChange);
+  return formChange;
+}
 function finishMatch() {
   const match = state.match;
   if (!match || match.phase !== "live") return;
@@ -7072,6 +7338,7 @@ function finishMatch() {
   state.goals += match.goals;
   state.assists += match.assists;
   applyCareerMatchEffects(match, won);
+  updateCareerScenarioFromMatch(match);
   state.ratingTotal += match.rating;
   state.seasonStats.matches++;
   state.seasonStats.goals += match.goals;
@@ -7134,7 +7401,7 @@ function finishMatch() {
     state.stats.resilience = clamp(state.stats.resilience + 1);
   }
   state.stats.mental = clamp(state.stats.mental + (match.rating >= 7.5 ? 1 : match.rating < 5.5 ? -1 : 0));
-  state.stats.form = clamp(state.stats.form + (match.rating >= 8 ? 2 : match.rating >= 7 ? 1 : match.rating < 5.5 ? -2 : 0));
+  updateRecentForm(match.rating);
   if (state.returnFear) state.returnFear = false;
   applyLeagueFame(match, won);
   state.fanLove = clamp(state.fanLove + (match.rating >= 8 ? (state.start === "wonderkid" ? 5 : 4) : match.rating < 6 ? (state.start === "wonderkid" ? -8 : -5) : 1));
@@ -7150,9 +7417,10 @@ function finishMatch() {
   const streetSurfaceRisk = (STREET_SURFACES[state.streetSurface] || STREET_SURFACES.school).injuryMultiplier;
   const bootInjuryModifier = equippedBoot && equippedBoot.injuryReduction ? 1 - equippedBoot.injuryReduction : equippedBoot && match.surface && match.surface.includes("çamur") && equippedBoot.mudSlipRisk ? equippedBoot.mudSlipRisk : 1;
   const resilienceRisk = 1 + Math.max(0, 70 - state.stats.resilience) / 100;
-  const brokenCaptainRisk = state.start === "broken-captain"
+  const scenarioInjuryMultiplier = Number(activeCareerScenarioPath().injuryRiskMultiplier) || 1;
+  const brokenCaptainRisk = (state.start === "broken-captain"
     ? 1.6 + Math.max(0, state.stats.fatigue - state.storyTraits.workloadLimit) / 30 + (state.stats.energy < 40 ? 0.5 : 0)
-    : state.start === "lower-league-warrior" ? 0.88 : 1;
+    : state.start === "lower-league-warrior" ? 0.88 : 1) * scenarioInjuryMultiplier;
   const injuryChance = Math.min(0.95, ((state.streetMatchRisk ? 0.01 : 0.001) + stageInjuryRisk + Math.max(0, state.stats.fatigue - 70) * 0.0006) * (match.weather && match.weather !== "Açık" ? 2 : 1) * regionRisk * streetSurfaceRisk * bootInjuryModifier * overtrainingMultiplier() * resilienceRisk * (state.storyTraits.injuryRisk ? 1.5 : 1) * brokenCaptainRisk);
   state.streetMatchRisk = false;
   state.storyTraits.injuryRisk = false;
@@ -7339,11 +7607,20 @@ function addNewsIfPromoted() { maybePromote(); }
 function checkScoutOffer() {
   if (state.transferOffer || state.loan || (!state.professionalAcademy && !state.pro) || state.matches < 4) return;
   const average = state.stageRatingTotal / state.stageMatches;
-  if (!Number.isFinite(average) || average < 6.8) return;
+  const formSignal = clamp((Number(state.stats.form) - 60) / 100, -0.3, 0.4);
+  const scenario = state.careerScenario || createScenarioState(state.start);
+  const scoutVisibility = clamp(
+    activeCareerScenarioProfile().scoutVisibility * (activeCareerScenarioPath().scoutVisibility || 1),
+    0.75,
+    1.25
+  );
+  const scoutingAverage = average + formSignal + Math.min(0.15, scenario.scoutInterest * 0.0015);
+  if (!Number.isFinite(scoutingAverage) || scoutingAverage < 6.8) return;
   const domesticEligible = state.leagueCountry === "Türkiye" && state.proTier < 4 && state.matches >= 4;
   if (domesticEligible &&
-      (average >= 7.2 || state.stats.fame >= 30) &&
-      gameRandom() < (state.start === "lower-league-warrior" ? 0.22 : 0.10)) {
+      (scoutingAverage >= 7.2 || state.stats.fame >= 30) &&
+      gameRandom() < (state.start === "lower-league-warrior" ? 0.22 : 0.10) *
+        clamp(0.85 + formSignal / 2, 0.7, 1.2) * scoutVisibility) {
     const targetTier = state.proTier + 1;
     const clubs = Object.values(CLUB_DETAILS_BY_NAME).filter(club =>
       club.country === "Türkiye" && club.tier === targetTier && club.name !== state.club
@@ -7364,7 +7641,7 @@ function checkScoutOffer() {
       return;
     }
   }
-  if (state.player.age < 18 || state.stats.fame < 25 || average < 7.2) return;
+  if (state.player.age < 18 || state.stats.fame < 25 || scoutingAverage < 7.2) return;
   const internationalTeams = ["Ajax", "Sporting CP", "Sevilla", "Atalanta", "PSV", "Benfica", "FC Porto", "AS Roma", "Borussia Dortmund", "Paris Saint-Germain"];
   const eligibleTeams = internationalTeams.filter(team =>
     teamBaseName(team) !== teamBaseName(currentClub()) &&
@@ -7376,7 +7653,8 @@ function checkScoutOffer() {
   const team = eligibleTeams[fameIndex];
   const club = CLUB_DETAILS_BY_NAME[team];
   if (!club) return;
-  const europeanChance = Math.min(0.32, 0.06 + state.stats.fame * 0.0025 + (average - 7) * 0.08);
+  const europeanChance = Math.min(0.36,
+    (0.06 + state.stats.fame * 0.0025 + (scoutingAverage - 7) * 0.08) * scoutVisibility);
   if (gameRandom() >= europeanChance) return;
   state.transferOffer = {
     club: team,
@@ -7497,7 +7775,8 @@ function setMentality(mentality) {
         futureCriticalCount + futureInteractionCount,
         state.stats.energy,
         mentality,
-        afterMinute
+        afterMinute,
+        match
       );
       const futureTypes = createMatchMomentTypes(futureMoments.length, futureInteractionCount);
       match.moments = [
@@ -7839,7 +8118,11 @@ function advanceWeekCore() {
     item.weeks = Math.max(0, (Number(item.weeks) || 0) - 1);
     if (seasonEnded && Number(item.seasons) > 0) item.seasons = Math.max(0, item.seasons - 1);
   });
-  const readyFollowUp = followUps.find(item => item.weeks <= 0 && (Number(item.seasons) || 0) <= 0);
+  const storyBlockedByOtherEvent = Boolean(state.injury || state.transferOffer ||
+    state.nationalInvite || state.pendingPressConference);
+  const readyFollowUp = storyBlockedByOtherEvent
+    ? null
+    : followUps.find(item => item.weeks <= 0 && (Number(item.seasons) || 0) <= 0);
   if (readyFollowUp) {
     state.pendingStoryFollowUps = followUps.filter(item => item !== readyFollowUp);
     const followUpEvent = STORY_EVENTS.find(item => item.id === readyFollowUp.id);
@@ -7855,8 +8138,10 @@ function advanceWeekCore() {
       addNews("Eski kararın sessiz kaldı", `${readyFollowUp.source || "Önceki kararının"} etkisi bu kez görünmedi; hikâyen yeni bir yön aldı.`, "Kariyer Hafızası");
     }
   } else {
-    state.pendingStoryFollowUps = followUps.filter(item => item.weeks > 0 || (Number(item.seasons) || 0) > 0);
-    queueStoryEvent();
+    state.pendingStoryFollowUps = followUps.filter(item =>
+      item.weeks > 0 || (Number(item.seasons) || 0) > 0 || storyBlockedByOtherEvent
+    );
+    if (!storyBlockedByOtherEvent) queueStoryEvent();
   }
   state.page = state.player.age >= 35 ? "dashboard" : "week";
   render();

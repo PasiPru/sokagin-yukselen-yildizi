@@ -96,6 +96,151 @@
     return Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Number(value))) : 50;
   }
 
+  function matchPressureLevel(match = {}) {
+    const atmosphere = boundedStat(match.atmosphere);
+    const minute = Number.isFinite(Number(match.minute))
+      ? Math.max(0, Math.min(90, Number(match.minute)))
+      : 0;
+    const scoreFor = Number.isFinite(Number(match.scoreFor)) ? Number(match.scoreFor) : 0;
+    const scoreAgainst = Number.isFinite(Number(match.scoreAgainst)) ? Number(match.scoreAgainst) : 0;
+    const goalDifference = Math.abs(scoreFor - scoreAgainst);
+    const closeMatchFactor = goalDifference <= 1 ? 1 : goalDifference === 2 ? 0.6 : 0.25;
+    const urgencyFactor = scoreFor < scoreAgainst ? 1.1 : scoreFor === scoreAgainst ? 1 : 0.75;
+    const latePressure = Math.max(0, Math.min(1, (minute - 68) / 22)) * closeMatchFactor * urgencyFactor;
+    const competitionPressure = (match.derby ? 0.14 : 0) + (match.competition === "cup" ? 0.16 : 0);
+    const crowdPressure = Math.max(0, Math.min(1, (atmosphere - 50) / 45));
+    return Math.max(0, Math.min(1, crowdPressure * 0.55 + latePressure * 0.35 + competitionPressure));
+  }
+
+  function startingMatchConfidence({
+    morale = 65,
+    form = 72,
+    stress = 50,
+    composure = 50,
+    coachTrust = 50,
+    fanSupport = 50,
+    previousConfidence = null,
+    random = Math.random
+  } = {}) {
+    const levels = [65, 70, 75, 80, 85];
+    const contextualConfidence = 75 +
+      (boundedStat(morale) - 65) * 0.12 +
+      (boundedStat(form) - 72) * 0.09 -
+      (boundedStat(stress) - 50) * 0.1 +
+      (boundedStat(composure) - 50) * 0.07 +
+      (boundedStat(coachTrust) - 50) * 0.04 +
+      (boundedStat(fanSupport) - 50) * 0.025;
+    const sample = Number(random());
+    const variation = (Math.max(0, Math.min(1 - Number.EPSILON, Number.isFinite(sample) ? sample : 0.5)) - 0.5) * 10;
+    const target = Math.max(65, Math.min(85, contextualConfidence + variation));
+    let confidence = levels.reduce((closest, level) =>
+      Math.abs(level - target) < Math.abs(closest - target) ? level : closest
+    );
+    if (confidence === previousConfidence) {
+      const index = levels.indexOf(confidence);
+      const alternatives = [levels[index - 1], levels[index + 1]].filter(Number.isFinite);
+      confidence = alternatives[Math.floor(Math.max(0, Math.min(1 - Number.EPSILON, sample)) * alternatives.length)];
+    }
+    return confidence;
+  }
+
+  function psychologicalScoringMultiplier({
+    confidence = 50,
+    stress = 50,
+    morale = 65,
+    composure = 50,
+    pressure = 0,
+    coachTrust = 50,
+    fanSupport = 50,
+    mediaAttention = 0,
+    personality = ""
+  } = {}) {
+    const safeConfidence = boundedStat(confidence);
+    const safeStress = boundedStat(stress);
+    const safeMorale = boundedStat(morale);
+    const safeComposure = boundedStat(composure);
+    const safePressure = Math.max(0, Math.min(1,
+      (Number.isFinite(Number(pressure)) ? Number(pressure) : 0) + boundedStat(mediaAttention) / 100 * 0.12));
+    let stressSensitivity = 1.25 - safeComposure / 200;
+    if (personality === "Disiplinli") stressSensitivity *= 0.86;
+    else if (personality === "Agresif") stressSensitivity *= 1.08;
+    else if (personality === "Kibirli" && safeConfidence >= 80) stressSensitivity *= 1.12;
+    const adjustment =
+      ((safeConfidence - 50) / 50) * 0.018 +
+      ((safeMorale - 65) / 65) * 0.01 -
+      ((safeStress - 50) / 50) * safePressure * stressSensitivity * 0.02 +
+      ((boundedStat(coachTrust) - 50) / 50) * 0.006 +
+      ((boundedStat(fanSupport) - 50) / 50) * 0.004;
+    return 1 + Math.max(-0.04, Math.min(0.03, adjustment));
+  }
+
+  function applyPsychologicalScoringModifier(chance, psychology) {
+    const safeChance = Number.isFinite(chance) ? Math.max(0, chance) : 0;
+    return Math.max(0.02, Math.min(1, safeChance * psychologicalScoringMultiplier(psychology)));
+  }
+
+  function scoringOpportunityMultiplier({
+    effect = "",
+    scenarioId = "",
+    shotQuality,
+    opponentDefense = 60,
+    opponentStrength = 60,
+    teamChemistry = 50,
+    position = "",
+    assist = false
+  } = {}) {
+    const scenario = String(scenarioId || "").toLowerCase();
+    if (/penalty|goalline/.test(scenario)) return 1;
+
+    let multiplier = 1;
+    if (shotQuality !== undefined && shotQuality !== null && Number.isFinite(Number(shotQuality))) {
+      multiplier *= 0.82 + boundedStat(shotQuality) / 100 * 0.36;
+    } else if (/longshot|long-shot|free-kick/.test(scenario)) {
+      multiplier *= scenario.includes("free-kick") ? 0.85 : 0.72;
+    } else if (/selfish|rebound|counter|open-goal|box-entry|one-on-one(?!-angle)/.test(scenario)) {
+      multiplier *= 1.12;
+    }
+    if (/angle|tight-angle/.test(scenario)) multiplier *= 0.88;
+    if (/volley|header/.test(scenario)) multiplier *= 0.9;
+    if (effect === "power" && !/penalty|free-kick|longshot/.test(scenario)) multiplier *= 0.96;
+
+    const defense = boundedStat(
+      (Number.isFinite(Number(opponentDefense)) ? Number(opponentDefense) : 60) * 0.65 +
+      (Number.isFinite(Number(opponentStrength)) ? Number(opponentStrength) : 60) * 0.35
+    );
+    multiplier *= Math.max(0.88, Math.min(1.08, 1 + (60 - defense) * 0.0015));
+    if (assist) multiplier *= Math.max(0.97, Math.min(1.03, 1 + (boundedStat(teamChemistry) - 50) * 0.0006));
+    else if (["Santrafor", "Sağ Kanat", "Sol Kanat", "İkinci Forvet"].includes(position)) multiplier *= 1.03;
+    else if (["Sağ Bek", "Sol Bek", "Stoper", "Sağ Kanat Bek", "Sol Kanat Bek"].includes(position)) multiplier *= 0.96;
+
+    return Math.max(0.72, Math.min(1.24, multiplier));
+  }
+
+  function matchEnergyDrainPerMinute({ fatigue = 50, resilience = 50, mentality = "" } = {}) {
+    const tacticalLoad = mentality === "attack" ? 0.035 : 0;
+    const enduranceRelief = (boundedStat(resilience) - 50) * 0.00035;
+    return Math.max(0.04, 0.07 + boundedStat(fatigue) / 900 + tacticalLoad - enduranceRelief);
+  }
+
+  function matchActionEnergyCost(effect, { fatigue = 50, resilience = 50, passType = "" } = {}) {
+    const actionCosts = {
+      pass: ["long", "cross", "through", "switch"].includes(passType) ? 0.3 : ["wall", "one-touch"].includes(passType) ? 0.23 : 0.16,
+      hold: 0.08,
+      finish: 0.3,
+      power: 0.38,
+      panenka: 0.22,
+      dribble: 0.42,
+      tackle: 0.45,
+      block: 0.3,
+      save: 0.3,
+      sweep: 0.4
+    };
+    const baseCost = actionCosts[effect] || 0;
+    const exertionMultiplier = Math.max(0.75, Math.min(1.25,
+      1 + (boundedStat(fatigue) - 50) * 0.002 - (boundedStat(resilience) - 50) * 0.0015));
+    return baseCost * exertionMultiplier;
+  }
+
   function boundedMomentum(value) {
     return Number.isFinite(Number(value)) ? Math.max(-100, Math.min(100, Number(value))) : 0;
   }
@@ -105,7 +250,7 @@
     const conceded = Math.max(0, Math.floor(Number(goalsAgainst) || 0));
     return {
       momentum: boundedMomentum(boundedMomentum(momentum) + (successful ? 8 : -7) + scored * 12 - conceded * 14),
-      confidence: boundedStat(boundedStat(confidence) + (successful ? 4 : -5) + scored * 8 - conceded * 7)
+      confidence: Math.round(boundedStat(boundedStat(confidence) + (successful ? 2 : -3) + scored * 5 - conceded * 4))
     };
   }
 
@@ -113,9 +258,9 @@
     const safeMomentum = boundedMomentum(momentum);
     const safeConfidence = boundedStat(confidence);
     const riskyEffect = ["dribble", "power", "panenka", "tackle"].includes(effect);
-    const overconfidencePenalty = riskyEffect ? Math.max(0, safeConfidence - 85) * 0.004 : 0;
+    const overconfidencePenalty = riskyEffect ? Math.max(0, safeConfidence - 85) * 0.002 : 0;
     return Math.max(-0.14, Math.min(0.1,
-      safeMomentum * 0.0005 + (safeConfidence - 50) * 0.0008 - overconfidencePenalty));
+      safeMomentum * 0.0005 + (safeConfidence - 50) * 0.00035 - overconfidencePenalty));
   }
 
   function applyMomentumToScoringChance(chance, momentum, maximumChance) {
@@ -245,7 +390,16 @@
     };
   }
 
-  function playerScoringChance({ skill, relevantRating, form, energy, fatigue, assist = false } = {}) {
+  function playerScoringChance({
+    skill,
+    relevantRating,
+    form,
+    energy,
+    fatigue,
+    assist = false,
+    psychology,
+    opportunity
+  } = {}) {
     const quality = boundedStat(skill) * 0.65 +
       boundedStat(relevantRating) * 0.2 +
       boundedStat(form) * 0.15;
@@ -254,7 +408,10 @@
       0.9 + (boundedStat(energy) - boundedStat(fatigue)) / 1000));
     const baseChance = assist ? 0.09 : 0.11;
     const maximumChance = assist ? 0.18 : 0.2;
-    return Math.max(0.02, Math.min(maximumChance, baseChance * qualityMultiplier * readinessMultiplier));
+    const opportunityMultiplier = scoringOpportunityMultiplier({ ...opportunity, assist });
+    const psychologyMultiplier = psychologicalScoringMultiplier(psychology);
+    return Math.max(0.02, Math.min(maximumChance,
+      baseChance * qualityMultiplier * readinessMultiplier * opportunityMultiplier * psychologyMultiplier));
   }
 
   function playerConcessionChance({ skill, relevantRating, form, energy, fatigue } = {}) {
@@ -345,6 +502,13 @@
     createGoalSchedule,
     playerScoringChance,
     playerConcessionChance,
+    matchPressureLevel,
+    startingMatchConfidence,
+    psychologicalScoringMultiplier,
+    applyPsychologicalScoringModifier,
+    scoringOpportunityMultiplier,
+    matchEnergyDrainPerMinute,
+    matchActionEnergyCost,
     matchActionRatingModifier,
     expectedCriticalMomentCount,
     sampleCriticalMomentCount,

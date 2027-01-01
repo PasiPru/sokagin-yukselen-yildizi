@@ -23,7 +23,23 @@ const packageMetadata = JSON.parse(read("package.json"));
 const leagueSimulation = require("../league-simulation");
 const cupCompetition = require("../cup-competition");
 const investmentSimulation = require("../investment-simulation");
+const careerDataModule = require("../career-data");
 const matchDataModule = require("../match-data");
+const scenarioBeforeMatch = careerDataModule.createScenarioState("wonderkid");
+const scenarioAfterStrongMatch = careerDataModule.updateScenarioAfterMatch(
+  scenarioBeforeMatch,
+  { rating: 8.2, scoreFor: 2, scoreAgainst: 1, goals: 1 },
+  "wonderkid"
+);
+const scenarioAfterPoorMatch = careerDataModule.updateScenarioAfterMatch(
+  scenarioBeforeMatch,
+  { rating: 5.5, scoreFor: 0, scoreAgainst: 2 },
+  "wonderkid"
+);
+const mismatchedScenario = careerDataModule.normalizeScenarioState(
+  { profileId: "broken-captain", path: "early-risk", pressure: 120, scoutInterest: -5 },
+  "wonderkid"
+);
 const playerFixtureFunctions = js.slice(
   js.indexOf("function simulateLeagueScore("),
   js.indexOf("function scheduleTeamGoals(")
@@ -240,11 +256,56 @@ const scheduleFunction = js.slice(js.indexOf("function createCriticalMomentSched
 const scheduleContext = { gameRandom: () => 0.5, criticalMinuteWeight: () => 1 };
 vm.runInNewContext(`${scheduleFunction}\nthis.createSchedule = createCriticalMomentSchedule;`, scheduleContext);
 const distributedMatchMoments = scheduleContext.createSchedule(10, 80, "balanced");
+const createSeededMomentSchedule = seed => {
+  let value = seed >>> 0;
+  const context = {
+    gameRandom: () => {
+      value = (value * 1664525 + 1013904223) >>> 0;
+      return value / 0x100000000;
+    },
+    criticalMinuteWeight: () => 1
+  };
+  vm.runInNewContext(`${scheduleFunction}\nthis.createSchedule = createCriticalMomentSchedule;`, context);
+  return context.createSchedule(10, 80, "balanced");
+};
+const variedScheduleA = createSeededMomentSchedule(701);
+const variedScheduleB = createSeededMomentSchedule(1701);
+const variedScheduleGaps = variedScheduleA.slice(1).map((minute, index) => minute - variedScheduleA[index]);
+const highlightTierFunctions = js.slice(
+  js.indexOf("function matchDecisionTier("),
+  js.indexOf("function withMatchDecisionTier(")
+);
+const tierContext = {
+  state: { match: null },
+  choiceProbabilityLabel: choice => `Full estimate for ${choice.title}`,
+  calculateHighlightSuccessChance: () => 0.64
+};
+vm.runInNewContext(`${highlightTierFunctions}
+this.getDecisionTier = matchDecisionTier;
+this.getProbabilitySummary = compactChoiceProbabilityLabel;`, tierContext);
+const shortDecisionTier = tierContext.getDecisionTier(
+  { id: "routine-pass", minute: 32, choices: [{}, {}] },
+  { minute: 32, scoreFor: 0, scoreAgainst: 0 }
+);
+const mediumDecisionTier = tierContext.getDecisionTier(
+  { id: "mate-support", eventType: "teammate", minute: 38, choices: [{}, {}] },
+  { minute: 38, scoreFor: 0, scoreAgainst: 0 }
+);
+const criticalPenaltyTier = tierContext.getDecisionTier(
+  { id: "forward-penalty", minute: 30, choices: [{}, {}] },
+  { minute: 30, scoreFor: 0, scoreAgainst: 0 }
+);
+const criticalLateMatchTier = tierContext.getDecisionTier(
+  { id: "midfield-lead", minute: 86, choices: [{}, {}] },
+  { minute: 86, scoreFor: 1, scoreAgainst: 1 }
+);
+const compactProbability = tierContext.getProbabilitySummary({ title: "Pas" }, "short");
+const fullCriticalProbability = tierContext.getProbabilitySummary({ title: "Penaltı" }, "critical");
 const momentTypesFunction = js.slice(js.indexOf("function createMatchMomentTypes("), js.indexOf("function selectInteractionTeammate("));
 const momentTypesContext = { randomInt: minimum => minimum };
 vm.runInNewContext(`${momentTypesFunction}\nthis.createMomentTypes = createMatchMomentTypes;`, momentTypesContext);
 const mixedMomentTypes = momentTypesContext.createMomentTypes(12, 8);
-const highlightFunctions = js.slice(js.indexOf("function buildHighlight("), js.indexOf("function applyMatchDiscipline("));
+const highlightFunctions = js.slice(js.indexOf("function matchDecisionTier("), js.indexOf("function applyMatchDiscipline("));
 const teammateHighlightContext = {
   MATCH_SCENARIOS: matchDataModule.MATCH_SCENARIOS,
   LOW_ENERGY_SCENARIOS: [],
@@ -369,7 +430,132 @@ const goalkeeperActionModifier = leagueSimulation.matchActionRatingModifier({
   saves: 3,
   penaltiesSaved: 1
 }, "Kaleci");
-const criticalScoringFunction = js.slice(js.indexOf("function criticalScoringChance("), js.indexOf("function criticalConcessionChance("));
+const lowResilienceEnergyDrain = leagueSimulation.matchEnergyDrainPerMinute({
+  fatigue: 50, resilience: 20, mentality: "attack"
+});
+const highResilienceEnergyDrain = leagueSimulation.matchEnergyDrainPerMinute({
+  fatigue: 50, resilience: 90, mentality: "attack"
+});
+const highEffortEnergyCost = leagueSimulation.matchActionEnergyCost("dribble", { fatigue: 80, resilience: 40 });
+const lowEffortEnergyCost = leagueSimulation.matchActionEnergyCost("hold", { fatigue: 80, resilience: 40 });
+const longPassEnergyCost = leagueSimulation.matchActionEnergyCost("pass", { passType: "long" });
+const safePassEnergyCost = leagueSimulation.matchActionEnergyCost("pass", { passType: "safe" });
+const criticalScoringFunction = js.slice(js.indexOf("function playerMatchComposure()"), js.indexOf("function criticalConcessionChance("));
+const calculatePlayerScoringChance = options => {
+  const stats = {
+    skill: 65,
+    speed: 65,
+    mental: 65,
+    form: 70,
+    energy: 80,
+    fatigue: 15,
+    morale: 65,
+    stress: 50,
+    ...options.stats
+  };
+  const match = {
+    highlight: {
+      id: options.scenarioId || "forward-selfish",
+      minute: options.minute ?? 45,
+      choices: [{ effect: options.effect || "finish", shotQuality: options.shotQuality }]
+    },
+    momentum: options.momentum ?? 0,
+    confidence: options.confidence ?? 50,
+    atmosphere: options.atmosphere ?? 50,
+    derby: options.derby ?? false,
+    competition: options.competition || "league",
+    scoreFor: options.scoreFor ?? 0,
+    scoreAgainst: options.scoreAgainst ?? 0,
+    opponentDefense: options.opponentDefense ?? 60,
+    opponentStrength: options.opponentStrength ?? 60,
+    teamChemistry: options.teamChemistry ?? 50
+  };
+  const context = {
+    state: {
+      start: "wonderkid",
+      careerScenario: careerDataModule.createScenarioState("wonderkid"),
+      stats: { ...stats, fame: options.mediaAttention ?? 0 },
+      match,
+      coachTrust: options.coachTrust ?? 50,
+      fanLove: options.fanSupport ?? 50,
+      position: options.position || "Santrafor",
+      personality: options.personality || "Mütevazı",
+      storyTraits: { composure: options.composure ?? 70 }
+    },
+    LeagueSimulation: leagueSimulation,
+    activeCareerScenarioProfile: () => careerDataModule.getScenarioProfile("wonderkid"),
+    activeCareerScenarioPath: () => ({}),
+    PLAYER_PENALTY_CONVERSION_RATE: 0.76,
+    GOALLINE_SAVE_CHANCE: 0.16,
+    clamp: (value, minimum = 0, maximum = 100) => Math.max(minimum, Math.min(maximum, value))
+  };
+  vm.runInNewContext(`${criticalScoringFunction}
+this.calculateChance = criticalScoringChance;`, context);
+  return context.calculateChance(options.effect || "finish", match, match.highlight.choices[0]);
+};
+const neutralShotChance = calculatePlayerScoringChance({});
+const confidentShotChance = calculatePlayerScoringChance({
+  confidence: 100,
+  atmosphere: 95,
+  derby: true,
+  minute: 88,
+  stats: { stress: 10, morale: 100 },
+  composure: 90,
+  personality: "Disiplinli"
+});
+const pressuredShotChance = calculatePlayerScoringChance({
+  confidence: 0,
+  atmosphere: 95,
+  derby: true,
+  competition: "cup",
+  minute: 88,
+  scoreAgainst: 1,
+  stats: { stress: 100, morale: 35 },
+  composure: 35,
+  personality: "Agresif"
+});
+const trustedShotChance = calculatePlayerScoringChance({ coachTrust: 95, fanSupport: 95 });
+const unsupportedShotChance = calculatePlayerScoringChance({ coachTrust: 20, fanSupport: 20 });
+const highSpotlightShotChance = calculatePlayerScoringChance({
+  atmosphere: 95, derby: true, minute: 88, scoreAgainst: 1,
+  stats: { stress: 90 }, mediaAttention: 100
+});
+const lowSpotlightShotChance = calculatePlayerScoringChance({
+  atmosphere: 95, derby: true, minute: 88, scoreAgainst: 1,
+  stats: { stress: 90 }, mediaAttention: 0
+});
+const closeShotChance = calculatePlayerScoringChance({ scenarioId: "forward-selfish" });
+const distantShotChance = calculatePlayerScoringChance({ scenarioId: "forward-longshot", effect: "power" });
+const tougherOpponentShotChance = calculatePlayerScoringChance({ opponentDefense: 90, opponentStrength: 92 });
+const strongerPlayerShotChance = calculatePlayerScoringChance({ stats: { skill: 90, speed: 88, energy: 95, fatigue: 5, form: 90 } });
+const weakerPlayerShotChance = calculatePlayerScoringChance({ stats: { skill: 25, speed: 30, energy: 35, fatigue: 65, form: 40 } });
+const variedShotOutcomes = Array.from({ length: 64 }, (_, index) =>
+  leagueSimulation.createRandom(index + 1)() < closeShotChance
+);
+const emotionalPenaltyChance = calculatePlayerScoringChance({
+  scenarioId: "forward-penalty",
+  confidence: 100,
+  stats: { morale: 100, stress: 10 },
+  composure: 85
+});
+const calmMatchPressure = leagueSimulation.matchPressureLevel({ atmosphere: 50, minute: 30 });
+const highMatchPressure = leagueSimulation.matchPressureLevel({
+  atmosphere: 95, minute: 88, scoreFor: 0, scoreAgainst: 1, derby: true, competition: "cup"
+});
+const lowHistoryConfidence = leagueSimulation.startingMatchConfidence({
+  morale: 40, form: 45, stress: 85, composure: 35, coachTrust: 25, fanSupport: 30, random: () => 0.5
+});
+const highHistoryConfidence = leagueSimulation.startingMatchConfidence({
+  morale: 85, form: 90, stress: 20, composure: 85, coachTrust: 90, fanSupport: 90, random: () => 0.5
+});
+const variedStartingConfidence = [0.1, 0.5, 0.9, 0.3, 0.7].reduce((history, sample) => {
+  const previousConfidence = history[history.length - 1] ?? null;
+  history.push(leagueSimulation.startingMatchConfidence({
+    morale: 65, form: 72, stress: 50, composure: 50, coachTrust: 50, fanSupport: 50,
+    previousConfidence, random: () => sample
+  }));
+  return history;
+}, []);
 const championshipOdds = leagueSimulation.simulateChampionshipOdds({ seasons: 100, teamStrength: 92, opponentStrength: 78, random: () => 0.7 });
 let penaltySampleIndex = 0;
 const penalty1000 = leagueSimulation.simulatePenaltyConversions({
@@ -380,7 +566,40 @@ const penalty1000 = leagueSimulation.simulatePenaltyConversions({
 const prestigeProfile = js.slice(js.indexOf("function leaguePrestigeProfile()"), js.indexOf("function careerStarRating()"));
 const deleteCareer = js.slice(js.indexOf("function deleteCareerSlotConfirmed"), js.indexOf("function openCareerManager"));
 const saveFunction = js.slice(js.indexOf("function save()"), js.indexOf("function load()"));
-const resolveHighlightFunction = js.slice(js.indexOf("function resolveHighlight(index)"), js.indexOf("function applyLeagueFame"));
+const actionEnergyFunction = js.slice(js.indexOf("function applyMatchActionEnergyCost("), js.indexOf("function resolveHighlight(index)"));
+const resolveHighlightFunction = `${actionEnergyFunction}
+${js.slice(js.indexOf("function resolveHighlight(index)"), js.indexOf("function applyLeagueFame"))}`;
+const recentFormFunction = js.slice(js.indexOf("function updateRecentForm("), js.indexOf("function finishMatch()"));
+const runRecentForm = ratings => {
+  const context = {
+    state: { stats: { form: 70 }, recentMatchRatings: [] },
+    clamp: (value, minimum = 0, maximum = 100) => Math.max(minimum, Math.min(maximum, value))
+  };
+  vm.runInNewContext(`${recentFormFunction}
+this.updateRecentForm = updateRecentForm;`, context);
+  ratings.forEach(rating => context.updateRecentForm(rating));
+  return context.state;
+};
+const strongRecentForm = runRecentForm([9, 9, 9, 9, 9, 9, 9]);
+const improvingRecentForm = runRecentForm([5, 5, 5, 9]);
+const poorRecentForm = runRecentForm([5, 5, 5]);
+const singleMatchForm = runRecentForm([10]);
+const squadRoleFunction = js.slice(js.indexOf("function currentSquadRole()"), js.indexOf("function teammateBondAverage()"));
+const getSquadRole = form => {
+  const context = {
+    state: {
+      pro: true,
+      professionalAcademy: false,
+      contract: {},
+      coachTrust: 88,
+      stats: { form, energy: 80, fatigue: 10 }
+    },
+    teammateBondAverage: () => 55
+  };
+  vm.runInNewContext(`${squadRoleFunction}
+this.getSquadRole = currentSquadRole;`, context);
+  return context.getSquadRole();
+};
 const simulateResolvedPlayerAction = effect => {
   const context = {
     state: {
@@ -421,6 +640,7 @@ const simulateResolvedPlayerAction = effect => {
       }
     },
     POSITION_ROLES: matchDataModule.POSITION_ROLES,
+    LeagueSimulation: leagueSimulation,
     MatchData: { createMatchFollowUp: () => null },
     teamLabel: name => name,
     gameRandom: () => 0,
@@ -432,6 +652,7 @@ const simulateResolvedPlayerAction = effect => {
     replaceScheduledTeamGoalWithPlayerGoal: () => false,
     playMatchCue: () => {},
     updateLiveMatchDynamics: () => {},
+    matchDecisionTier: () => "short",
     adjustMatchCoachTrust: () => {},
     recordTeammateInteraction: () => "none",
     normalizeMatchStatistics: () => {},
@@ -552,6 +773,21 @@ check("Maç anları dağıtılmış zaman aralıklarına yerleşiyor ve etkileş
   js.includes("match.currentMomentType === \"teammate\"") &&
   js.includes("recordTeammateInteraction(match, choice, success)") &&
   js.includes("passType: choice.passType || null"));
+check("Maç olay aralıkları maçtan maça değişiyor ve skor/derbi ağırlığı zamanlamaya katılıyor",
+  new Set(variedScheduleGaps).size > 1 &&
+  JSON.stringify(variedScheduleA) !== JSON.stringify(variedScheduleB) &&
+  js.includes("function criticalMinuteWeight(minute, startingEnergy, mentality, scoreDifference = 0, match = null)") &&
+  js.includes("if (minute >= 75 && scoreDifference < 0) weight *= 1.25") &&
+  js.includes("match?.competition === \"cup\""));
+check("Maç kararları hızlı, normal ve özel seviyelere ayrılıyor; kritik anlarda tam olasılık bilgisi korunuyor",
+  shortDecisionTier === "short" &&
+  mediumDecisionTier === "medium" &&
+  criticalPenaltyTier === "critical" &&
+  criticalLateMatchTier === "critical" &&
+  compactProbability === "Başarı ≈ %64" &&
+  fullCriticalProbability === "Full estimate for Penaltı" &&
+  js.includes('data-decision-tier="${decisionTier}"') &&
+  js.includes("decisionTier === \"critical\" ? 1.5"));
 check("Takım arkadaşı dakikasında yalnızca etkileşim senaryosu seçilip oyuncu adı olaya işleniyor",
   teammateHighlight.eventType === "teammate" &&
   teammateHighlight.teamInteraction === true &&
@@ -577,6 +813,12 @@ check("Maç olayları uyumlu takım kombinasyonu, seken top ve zincir sınırın
   js.includes("match.pendingChain"));
 check("Yeni kritik an önceki kararın sonuç kartını temizliyor", showNextMatchMomentFunction.indexOf("match.lastDecisionResult = null") >= 0 && showNextMatchMomentFunction.indexOf("match.lastDecisionResult = null") < showNextMatchMomentFunction.indexOf("match.highlight = buildHighlight"));
 check("Maç performansı mevkiye uygun aksiyonları ağırlıklandırıyor", forwardActionModifier > 0 && midfielderActionModifier > forwardActionModifier && goalkeeperActionModifier > 0 && leagueSimulation.matchActionRatingModifier({ tackles: 3, blocks: 2 }, "Stoper") > 0);
+check("Fiziksel direnç maç süresi ve eforlu kararların enerji tüketimini azaltıyor",
+  highResilienceEnergyDrain < lowResilienceEnergyDrain &&
+  highEffortEnergyCost > lowEffortEnergyCost &&
+  longPassEnergyCost > safePassEnergyCost &&
+  js.includes("LeagueSimulation.matchEnergyDrainPerMinute") &&
+  js.includes("function applyMatchActionEnergyCost(match, choice)"));
 check("Çalım doğrudan gol sayılmıyor, takip pozisyonuna bağlanıyor", !criticalScoringFunction.includes('"dribble"') && js.includes('else if (effect === "dribble")') && js.includes("MatchData.createMatchFollowUp(effect, success, role, {"));
 check("Maç aksiyon istatistikleri sonuçta normalize edilip mevkiye göre raporlanıyor", js.includes('"passesAttempted", "passesCompleted", "passesFailed"') && js.includes("match.passesCompleted || 0}/${match.passesAttempted || 0") && js.includes("match.shotsOnTarget || 0") && js.includes("matchActionRatingModifier(match, state.position)"));
 check("Maç sonucu kariyer rakibi değerlendirilmeden önce hesaplanıyor ve güncel sonuç kullanılıyor", matchOutcomeIndex >= 0 && matchResultIndex >= 0 && careerRivalUpdateIndex >= 0 && matchOutcomeIndex < careerRivalUpdateIndex && matchResultIndex < careerRivalUpdateIndex);
@@ -593,8 +835,10 @@ check("Oyuncu şutu veya gol pası takımın önceden tahmin edilen golü olmasa
 check("Başarılı şut ve pas kararları golsüz takım simülasyonunda skoru ve oyuncu istatistiğini değiştiriyor",
   resolvedShotWithoutTeamGoal.scoreFor === 1 &&
   resolvedShotWithoutTeamGoal.goals === 1 &&
+  resolvedShotWithoutTeamGoal.playerEnergy < 80 &&
   resolvedPassWithoutTeamGoal.scoreFor === 1 &&
-  resolvedPassWithoutTeamGoal.assists === 1);
+  resolvedPassWithoutTeamGoal.assists === 1 &&
+  resolvedPassWithoutTeamGoal.playerEnergy < 80);
 check("Maç anlatımı çeşitleniyor ve derbi/kupa ekranı farklı sınıflar taşıyor", js.includes("özgüvenli bir şekilde oyunu ileri taşıyor") && js.includes("derby-match-hero") && js.includes("cup-match-hero"));
 check("Ayarlar beş kişilik oyun testi notlarını yerel olarak kaydediyor", html.includes('id="usability-notes"') && js.includes("sokagin-usability-notes"));
 check("CSS tekrarları için gereksiz important kullanımına son verildi", !css.includes("!important"));
@@ -618,6 +862,17 @@ check("Kariyer hafızası anılar, rekorlar, takım morali ve taraftar itibarıy
   js.includes("teamMorale") &&
   js.includes("fanReputation") &&
   js.includes("renderCareerArchive"));
+check("Son beş maçın ağırlıklı performansı formu kademeli değiştiriyor ve ilk 11 kararına yansıyor",
+  strongRecentForm.recentMatchRatings.length === 5 &&
+  strongRecentForm.stats.form > 70 &&
+  strongRecentForm.stats.form < 85 &&
+  singleMatchForm.stats.form <= 71.5 &&
+  improvingRecentForm.recentMatchRatings.at(-1) === 9 &&
+  improvingRecentForm.stats.form > poorRecentForm.stats.form &&
+  getSquadRole(35) === "bench" &&
+  getSquadRole(72) === "starter" &&
+  js.includes("recentMatchRatings: Array.isArray(parsed.recentMatchRatings)") &&
+  js.includes("updateRecentForm(match.rating)"));
 check("Maç performansı menajer, piyasa değeri, gol serisi, rakip rekabeti ve sezon istatistiklerine bağlanıyor",
   js.includes("agentTrust") &&
   js.includes("opponentRivalries") &&
@@ -633,7 +888,7 @@ check("Eski takım ilişkisi transferde kaydedilip karşılaşmada tepkisi izlen
 check("Dünya olayları transfer, teknik direktör değişikliği ve takım gelişimi üretiyor", js.includes("function processWorldEvents") && js.includes("Dünya transfer hareketi") && js.includes("Teknik direktör değişikliği") && js.includes("Rakip takım gelişimi"));
 check("Kariyer kırılma noktaları yaş ve performansa göre ihtimalli oluşuyor", js.includes("function evaluateCareerBreakpoints") && js.includes("İlk profesyonel maçın") && js.includes("Büyük kulüpten teklif") && js.includes("Avrupa'da ilk maç") && js.includes("Kaptan yardımcısı"));
 check("Ajax ve Sporting CP teklifleri Hollanda ve Portekiz lig verisine bağlı oynanabilir liglerden geliyor", js.includes('"Hollanda":') && js.includes('"Portekiz":') && js.includes("Amsterdam: [\"Ajax\"") && js.includes("Lizbon: [\"Sporting CP\", \"Benfica\"]") && js.includes('for (const country of ["İngiltere", "İspanya", "İtalya", "Almanya", "Fransa", "Hollanda", "Portekiz"])'));
-check("Transfer teklifleri tüm arketipler ve kariyer evreleri için performansa göre üretiliyor", js.includes("domesticEligible") && js.includes("internationalTeams") && js.includes("eligibleTeams") && js.includes("europeanChance"));
+check("Transfer teklifleri tüm arketipler ve kariyer evreleri için performans ve form sinyaline göre üretiliyor", js.includes("domesticEligible") && js.includes("internationalTeams") && js.includes("eligibleTeams") && js.includes("europeanChance") && js.includes("const scoutingAverage = average + formSignal"));
 check("Oyuncu adı boş bırakılırsa kariyer Deneme adıyla başlıyor", js.includes('String(form.get("name") || "").trim() || "Deneme"') && html.includes('placeholder="Adını yaz (boş bırakırsan Deneme)"') && !html.includes('name="name" maxlength="24" placeholder="Adını yaz (boş bırakırsan Deneme)" required'));
 check("Hafta ilerleme kilidi hata durumunda serbest bırakılıyor", /advanceWeekCore\(\);\s*\}\s*finally\s*\{\s*advanceWeekInProgress = false;\s*\}/.test(js));
 check("Manifest başlatma ekranı tanımlı", manifest.start_url === "./" && manifest.display === "standalone");
@@ -659,7 +914,7 @@ check("Lig lookup önbelleği tanımlı", js.includes("CLUBS_BY_COUNTRY_CACHE") 
 check("Sıfırlama fonksiyonu render ediyor", js.includes("state = freshState();") && js.includes("openDialogExclusively(document.getElementById(\"start-dialog\")"));
 check("Ekran görüntüsü düğmesi kaldırıldı", !html.includes("capture-screenshot") && !js.includes("captureGameScreenshot"));
 check("Mobil media sorguları mevcut", css.includes("@media (max-width: 767px)") && css.includes("@media (max-width: 360px)"));
-check("Eski kayıtlar sürüm yükseltmesiyle yatırım portföyü varsayılanlarını alıyor", js.includes("SAVE_SCHEMA_VERSION = 3") && js.includes("SAVE_MIGRATION_BACKUP_KEY") && js.includes("version === 2") && js.includes("investments: InvestmentSimulation.normalizePortfolio(parsed.investments)"));
+check("Eski kayıtlar sürüm yükseltmesiyle senaryo ve yatırım varsayılanlarını alıyor", js.includes("SAVE_SCHEMA_VERSION = 5") && js.includes("SAVE_MIGRATION_BACKUP_KEY") && js.includes("version === 3") && js.includes("version === 4") && js.includes("careerScenario: normalizeScenarioState(parsed.careerScenario, archetype)") && js.includes("investments: InvestmentSimulation.normalizePortfolio(parsed.investments)"));
 check("Daha yeni kayıt sürümü sessizce yüklenmiyor", js.includes("version > SAVE_SCHEMA_VERSION") && js.includes("Kayıt dosyan korunuyor."));
 check("Genel hata ve reddedilmiş Promise yakalanıyor", js.includes('window.addEventListener("error"') && js.includes('window.addEventListener("unhandledrejection"') && js.includes("function reportRuntimeError"));
 check("Güvenli durum geri yüklendikten sonra hata penceresi kaydı yeniden açıyor", js.includes("if (runtimeStateRecovered)") && js.includes("runtimeRecoveryRequired = false;") && /runtimeStateRecovered = false;\s*render\(\);/.test(js));
@@ -671,6 +926,12 @@ check("Kapatılabilir pencereler dış alana tıklanınca kapanıyor", html.incl
 check("Escape tuşu kapatılabilir diyaloglarda doğru sırayı izliyor", js.includes('activeElement instanceof HTMLElement') && js.includes('dialog.id === "start-dialog"'));
 check("Klavye odağı görünür ve sayfa değişiminde taşınıyor", css.includes(":focus-visible") && js.includes("pageHeading.focus()") && html.includes('id="page-announcer"'));
 check("Mobil yüksekliklerde 100vh için 100dvh iyileştirmesi var", /min-height:\s*100vh;\s*min-height:\s*100dvh/.test(css) && /height:\s*100vh;\s*height:\s*100dvh/.test(css));
+const fullScreenCss = css.slice(css.lastIndexOf("/* Full-screen game shell"));
+check("Tam ekran oyun kabuğu viewport'a sabit, içerik alanı kendi içinde kayıyor", /html,\s*body\s*\{[^}]*width:\s*100%;[^}]*overflow:\s*hidden;/s.test(fullScreenCss) && /\.app-shell\s*\{[^}]*height:\s*100vh;[^}]*height:\s*100dvh;/.test(fullScreenCss) && /#app\s*\{[^}]*min-height:\s*0;[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;/.test(fullScreenCss));
+check("Karşılama ekranı modal üst sınırlarını geçersiz kılıp viewport'u oransal olarak dolduruyor", /#welcome-dialog\s*\{[^}]*box-sizing:\s*border-box;[^}]*width:\s*100vw;[^}]*max-width:\s*none;[^}]*height:\s*100vh;[^}]*height:\s*100dvh;[^}]*max-height:\s*none;/s.test(fullScreenCss));
+check("Telefon alt navigasyonu tam ekran menüsüne dönüşmeden viewport dibinde kalıyor", /@media \(max-width: 760px\), \(max-aspect-ratio: 1\/1\) and \(max-width: 900px\), \(orientation: landscape\) and \(max-width: 900px\) and \(max-height: 500px\)\s*\{[\s\S]*?\.sidebar\s*\{[^}]*position:\s*fixed;[^}]*bottom:\s*0;[^}]*height:\s*calc\(var\(--mobile-nav-height\)/.test(fullScreenCss));
+check("Telefon kritik maç seçenekleri iki sütunda rahatça dokunulabiliyor", /\.match-page-live \.match-event \.choice-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/.test(fullScreenCss) && /\.match-page-live \.match-event \.choice-button\s*\{[^}]*min-height:\s*64px/.test(fullScreenCss));
+check("Yatay telefonda kompakt maç aksiyonları ve taktik çubuğu etkin", /@media \(orientation: landscape\) and \(max-width: 900px\) and \(max-height: 500px\)[\s\S]*?\.mobile-tactic-bar\s*\{[^}]*display:\s*grid;/.test(fullScreenCss));
 check("Başlangıç ve kariyer menülerinin erişilebilir adları farklı, marka öğesi buton", html.includes('aria-label="Ana menü"') && html.includes('aria-label="Başlangıç seçenekleri"') && /<button class="brand" type="button"[^>]*id="game-brand-button"/.test(html));
 check("Başlangıçta LigSimulation bağımlılığı kullanıcıya açıkça bildirilerek kontrol ediliyor", js.includes("const missingLeagueMethods = requiredLeagueMethods.filter") && js.includes("Lig simülasyonu yüklenemedi"));
 check("Yeni lacivert-camgöbeği tema tokenları içerik ve tipografide kullanılıyor", css.includes("--bg1: #050a18") && css.includes("--bg2: #0b1d3f") && css.includes("--accent: var(--ac)") && css.includes("font-family: var(--tx)") && css.includes("var(--hd)"));
@@ -691,8 +952,36 @@ check("Yatırım özeti gerçekleşen sonucu ve haftalık işletme nakit akış�
 check("Yatırım portföyü haftalık nakit akışı, satış süresi, sponsorluk payı ve emeklilik akışına bağlı", js.includes("function processInvestmentWeek(week)") && js.includes("asset.saleWeeksRemaining = Math.max(0, asset.saleWeeksRemaining - 1)") && js.includes("sponsorWeeklyInvestment") && js.includes("function advanceRetiredInvestmentYear") && js.includes("id=\"advance-retired-year\"") && js.includes("${renderInvestmentPortfolio()}${coaching}"));
 check("Yatırımlarım ekranı portföy, risk, gelir, hedef ve satış geçmişini gösteriyor", js.includes("function renderInvestmentPortfolio()") && js.includes("Net servet: ${moneyText(wealth.netWorth)}") && js.includes("Yatırım fırsatları") && js.includes("Finansal hedefler") && js.includes("Yatırım geçmişi") && js.includes("data-investment-sale"));
 check("Normalize edilmiş kulüp adları doğru bilinen güçlerle eşleşiyor", leagueSimulation.teamStrength("Brighton & Hove Albion") === 83 && leagueSimulation.teamStrength("İstanbul Başakşehir") === 79 && leagueSimulation.teamStrength("Paris Saint-Germain") === 94 && leagueSimulation.teamStrength("Bayern Munich") === 95);
-check("Başarılı karar ve goller maç momentumu ile özgüveni dinamik değiştiriyor", successfulMatchMoment.momentum === 8 && successfulMatchMoment.confidence === 54 && scoredMatchMoment.momentum === 20 && scoredMatchMoment.confidence === 62 && concededMatchMoment.momentum === -21 && concededMatchMoment.confidence === 38 && boundedMatchMoment.momentum === 100 && boundedMatchMoment.confidence === 100);
+check("Başarılı karar ve goller maç momentumunu koruyup özgüveni küçük adımlarla değiştiriyor", successfulMatchMoment.momentum === 8 && successfulMatchMoment.confidence === 52 && scoredMatchMoment.momentum === 20 && scoredMatchMoment.confidence === 57 && concededMatchMoment.momentum === -21 && concededMatchMoment.confidence === 43 && boundedMatchMoment.momentum === 100 && boundedMatchMoment.confidence === 100);
 check("Momentum skor olasılığını etkiliyor, aşırı özgüven riskli kararı törpülüyor", leagueSimulation.applyMomentumToScoringChance(0.1, 100, 0.2) > leagueSimulation.applyMomentumToScoringChance(0.1, -100, 0.2) && leagueSimulation.matchDecisionModifier({ momentum: 0, confidence: 75, effect: "dribble" }) > leagueSimulation.matchDecisionModifier({ momentum: 0, confidence: 50, effect: "dribble" }) && leagueSimulation.matchDecisionModifier({ momentum: 0, confidence: 100, effect: "dribble" }) < leagueSimulation.matchDecisionModifier({ momentum: 0, confidence: 85, effect: "dribble" }));
+check("Özgüven, stres, moral ve karakter gol olasılığını yalnızca sınırlı ve baskıya duyarlı biçimde etkiliyor",
+  confidentShotChance > neutralShotChance &&
+  confidentShotChance <= neutralShotChance * 1.04 &&
+  pressuredShotChance > 0.02 &&
+  pressuredShotChance < neutralShotChance &&
+  emotionalPenaltyChance >= 0.7 &&
+  emotionalPenaltyChance < 0.8 &&
+  trustedShotChance > unsupportedShotChance &&
+  highSpotlightShotChance < lowSpotlightShotChance &&
+  highMatchPressure > calmMatchPressure);
+check("Pozisyon kalitesi, rakip savunması, oyuncu niteliği ve kondisyon şut olasılığını ayrı ayrı etkiliyor",
+  closeShotChance > distantShotChance &&
+  closeShotChance > tougherOpponentShotChance &&
+  strongerPlayerShotChance > weakerPlayerShotChance &&
+  closeShotChance < 0.23);
+check("Aynı kalitedeki şut pozisyonu kontrollü rastgelelikle hem gole hem gol dışı sonuca açık",
+  new Set(variedShotOutcomes).size === 2 &&
+  js.includes("gameRandom() < criticalScoringChance(effect, match, choice)"));
+check("Önceki maçların form, moral, stres ve soğukkanlılık etkisi sonraki maç özgüvenine sınırlı taşınıyor",
+  lowHistoryConfidence === 65 &&
+  highHistoryConfidence === 85);
+check("Maç özgüveni her kariyer başlangıcında 65–85 arasındaki tam sayılardan seçiliyor ve arka arkaya tekrarlanmıyor",
+  variedStartingConfidence.every(value => [65, 70, 75, 80, 85].includes(value)) &&
+  variedStartingConfidence.every((value, index) => index === 0 || value !== variedStartingConfidence[index - 1]) &&
+  js.match(/startingMatchConfidence\(/g)?.length === 1 &&
+  js.includes("previousConfidence: state.lastMatchStartingConfidence") &&
+  js.includes("confidence: startingConfidence") &&
+  Number.isInteger(leagueSimulation.evolveMatchDynamics({ confidence: 65.5, successful: true }).confidence));
 check("5, 10 ve 20 sezon ekonomi/reyting dengesi ölçülüyor", economyFive.history.length === 5 && economyTen.history.length === 10 && economyTwenty.history.length === 20 && economyTwenty.money > economyTen.money && economyTen.money > economyFive.money && economyTwenty.rating > economyFive.rating);
 check("Takım gücü sezon performansına göre sınırlı biçimde evriliyor", typeof leagueSimulation.evolveTeamStrength === "function");
 check("Kupa ve yatırım simülasyonları uygulamada, derlemede ve çevrimdışı önbellekte bulunuyor", typeof cupCompetition.createCompetition === "function" && html.includes('src="cup-competition.js"') && read("build.js").includes('"cup-competition.js"') && sw.includes('"./cup-competition.js"') && html.includes('src="investment-simulation.js"') && read("build.js").includes('"investment-simulation.js"') && sw.includes('"./investment-simulation.js"'));
@@ -703,7 +992,7 @@ check("Maç kararı oranı ekranda hesaplanan aynı yardımcıdan geliyor", js.i
 check("Takım golleri maç dakikalarında yazılıyor, maç sonunda gizlice eklenmiyor", js.includes("applyTeamGoalsThroughMinute(match, minute)") && js.includes("applyTeamGoalsThroughMinute(match, 90)") && !js.includes("match.scoreFor += Math.max(0, Math.floor(Number(match.teamScoreFor) || 0))"));
 check("Takım simülasyonu golleri oyuncu dışındaki golcülerle maç günlüğünde gösteriliyor", js.includes('event.side === "for" ? "Takım arkadaşın" : "Rakip oyuncu"') && js.includes("${scorer} gol attı"));
 check("Antrenman odağı seçimi kayda alınarak ilgili maç becerilerini geliştiriyor", matchData.includes("const TRAINING_FOCI = [") && js.includes("function renderTrainingFocus()") && js.includes("state.trainingFocus = TRAINING_FOCI.some") && js.includes('focusGain = id === "training" ? 2 : 1') && js.includes("state.stats[focus.stat] = clamp(state.stats[focus.stat] + focusGain)") && js.includes('event.target.closest("[data-training-focus]")'));
-check("Maç içi momentum ve özgüven takım gollerine, kararlara ve canlı ekrana bağlı", js.includes("function updateLiveMatchDynamics") && js.includes("updateLiveMatchDynamics(match, event.side === \"for\"") && js.includes("momentum: 0, confidence: 50") && js.includes("matchDecisionModifier({") && js.includes("renderMatchDynamics(match)") && css.includes(".match-dynamics") && js.includes("match.momentum = Number.isFinite(match.momentum)"));
+check("Maç içi momentum ve özgüven takım gollerine, kararlara ve canlı ekrana bağlı", js.includes("function updateLiveMatchDynamics") && js.includes("updateLiveMatchDynamics(match, event.side === \"for\"") && js.includes("startingMatchConfidence({") && js.includes("matchDecisionModifier({") && js.includes("renderMatchDynamics(match)") && css.includes(".match-dynamics") && js.includes("match.momentum = Number.isFinite(match.momentum)"));
 check("Maç modu tam oynama, otomatik simülasyon ve kritik an akışını seçiyor", js.includes('matchPlayMode: "interactive"') && js.includes('["interactive", "simulate", "critical"].includes(parsed.matchPlayMode)') && js.includes("function configureMatchDecisionMoments(match)") && js.includes("function shouldAutoResolveMatchMoment(match)") && js.includes("function bestSimulatedChoiceIndex(match)") && js.includes('data-match-mode="${id}"') && js.includes('event.target.closest("[data-match-mode]")'));
 check("Canlı maç saati saniyeyle ilerliyor, hız seçiliyor ve kritik anlarda duruyor", js.includes("function formatMatchClock(totalSeconds)") && js.includes("function tickMatchClock()") && js.includes("setInterval(tickMatchClock, MATCH_CLOCK_TICK_MS)") && js.includes('data-match-speed="${speed}"') && js.includes('event.target.closest("[data-match-speed]")') && js.includes('id="live-match-feed"') && js.includes("match.highlight || match.pendingSubstitution"));
 check("Canlı maç akışı çok kategorili, dinamik ve tekrarı azaltılmış olay havuzu kullanıyor",
@@ -783,12 +1072,53 @@ check("Profesyonel kariyerde mahalle planları ve kurye vardiyası kapanıyor", 
 check("Menajer geliri süresiz değil ve sponsorlukta süre/komisyon var", js.includes("commissionRate: 0.1") && js.includes("state.money += state.contract.salary + activeSponsorPay"));
 check("Yaş takvimi lig sezonundan bağımsız 52 haftada ilerliyor", js.includes("if (state.ageWeeks >= 52)") && (js.match(/state\.player\.age = Math\.min\(40, state\.player\.age \+ 1\);/g) || []).length === 1);
 check("Hikâye olayları yakın geçmişten sonra yeniden kullanılabiliyor", js.includes("state.storyHistory.slice(-12).includes(event.id)") && js.includes("state.storyHistory = state.storyHistory.slice(-12)"));
+check("Başlangıç arketipleri farklı motivasyon, başlangıç baskısı ve kariyer yolları taşıyor",
+  ["wonderkid", "lower-league-warrior", "broken-captain"].every(id =>
+    careerDataModule.CAREER_SCENARIO_PROFILES[id]?.motivation &&
+    careerDataModule.CAREER_SCENARIO_PROFILES[id]?.openingEvent &&
+    Object.keys(careerDataModule.CAREER_SCENARIO_PROFILES[id]?.paths || {}).length >= 2
+  ) &&
+  new Set(["wonderkid", "lower-league-warrior", "broken-captain"].map(id =>
+    careerDataModule.CAREER_SCENARIO_PROFILES[id].initialPressure
+  )).size === 3);
+check("Güçlü ve zayıf maçlar kariyer baskısını ve scout ilgisini ters yönde güncelliyor",
+  scenarioAfterStrongMatch.pressure < scenarioBeforeMatch.pressure &&
+  scenarioAfterStrongMatch.scoutInterest > scenarioBeforeMatch.scoutInterest &&
+  scenarioAfterStrongMatch.strongMatches === 1 &&
+  scenarioAfterPoorMatch.pressure > scenarioBeforeMatch.pressure &&
+  scenarioAfterPoorMatch.scoutInterest < scenarioBeforeMatch.scoutInterest);
+check("Kariyer senaryosu kaydı seçilen başlangıç profiline göre doğrulanıp sınırlandırılıyor",
+  mismatchedScenario.profileId === "wonderkid" &&
+  mismatchedScenario.path === "" &&
+  mismatchedScenario.pressure === 100 &&
+  mismatchedScenario.scoutInterest === 0);
+check("Başlangıç yolları antrenman, maç psikolojisi, sakatlık riski ve transfer ihtimaline bağlanıyor",
+  js.includes("scenarioTrainingMultiplier()") &&
+  js.includes("activeCareerScenarioProfile().pressureComposure") &&
+  js.includes("activeCareerScenarioPath().injuryRiskMultiplier") &&
+  js.includes("scenario.scoutInterest * 0.0015") &&
+  js.includes("updateScenarioAfterMatch(previous, match, state.start)"));
+check("Hikâye olayları profil ve kariyer durumuna göre ağırlıklı seçiliyor, başlangıç olayı erken tetikleniyor",
+  js.includes("function storyEventWeight(event)") &&
+  js.includes("const totalWeight = eligible.reduce") &&
+  ["wonderkid-expectations", "warrior-opportunity", "broken-captain-load"].every(id =>
+    Object.values(careerDataModule.CAREER_SCENARIO_PROFILES).some(profile => profile.openingEvent === id)
+  ) &&
+  js.includes("chance: 1"));
 check("Hata sonrası son güvenli durum geri yüklenip otomatik kayıt duruyor", js.includes("state = JSON.parse(lastStableStateSnapshot)") && js.includes("runtimeRecoveryRequired = true"));
 check("Geliştirme sunucusunda servis çalışanı devre dışı", js.includes("const isLocalDevelopment") && js.includes("registration.unregister()"));
 check("Servis çalışanı güncellemesi kullanıcı onayıyla etkinleşiyor", sw.includes("SKIP_WAITING") && sw.includes("self.skipWaiting()") && html.includes("Şimdi güncelle"));
 check("Yerel sunucu host seçeneği ve gzip sunumu var", server.includes('process.env.HOST || "127.0.0.1"') && server.includes("createGzip"));
 check("Geri bildirim formu gizlilik ve gerçek yerel hata mesajını gösteriyor", html.includes("Netlify Forms üzerinden geri bildirim amacıyla gönderilir") && js.includes("Yerel sunucu geri bildirim almaz (HTTP 405)"));
-check("Uygulama resmî kulüp/lig/marka bağlantısı olmadığını bildiriyor", html.includes("Resmî futbol kulüpleri, ligler veya markalarla bağlantılı değildir."));
+const settingsDialogStart = html.indexOf('id="settings-dialog"');
+const settingsDialogEnd = html.indexOf("</dialog>", settingsDialogStart);
+const disclaimerIndex = html.indexOf("Resmî futbol kulüpleri, ligler veya markalarla bağlantılı değildir.");
+check("Yasal açıklama ana ekrandan kaldırılıp Ayarlar'da kapalı ve sakin bir bilgi alanına taşındı",
+  settingsDialogStart >= 0 &&
+  disclaimerIndex > settingsDialogStart &&
+  disclaimerIndex < settingsDialogEnd &&
+  html.includes('<details class="settings-legal-note">') &&
+  !html.includes('<footer class="footer"><small>'));
 check("Otomatik CI kontrolleri ve temiz yayın klasörü yapılandırılmış", fs.existsSync(path.join(root, ".github", "workflows", "check.yml")) && read("build.js").includes("fs.rmSync(path.join(output, entry.name)"));
 
 let failed = false;
